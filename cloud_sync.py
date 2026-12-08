@@ -38,6 +38,7 @@ BATCH_CHARS = 9000          # 单次请求的字符预算
 BATCH_ITEMS = 80
 SPLIT = '<|SPLIT|>'
 MAXLEN = 600                # 超长简介不翻（前端也会跳过）
+MIN_ZH_RATIO = 0.30         # 原文有汉字时，译文汉字占比不得低于这个比例（防「检索式」砍短）
 MAX_RATE_RETRY = 5          # 同一批最多被限流的重试次数（20s × 5 = 100s 上限）
 
 KANA = re.compile(r'[\u3040-\u30ff]')
@@ -48,6 +49,47 @@ LAT = re.compile(r'[A-Za-z]')
 # 「.」和「)」后必须跟空白，避免把「3.5 倍提升」切成「5 倍提升」。
 INDEX_PREFIX = re.compile(r'^(?:\d{1,2}[.)]\s+|\d{1,2}、\s*)')
 ORDINARY_WORD = re.compile(r'^[a-z]{3,}$')
+# 「整句英文」判据用到的字符集：成对引号包住的名称不算回吐。
+_OPEN_QUOTES = '（(《“"【['
+_CLOSE_QUOTES = '）)》”"】]'
+# 停用词 = 只有自然语言里才会以裸小写出现，repo 名 / 版本号 / API 名不会。
+STOPWORD = re.compile(
+    r'(?<![A-Za-z])(?:the|of|and|or|for|with|from|this|that|these|those|'
+    r'is|are|was|were|be|been|your|you|we|our|their|they)(?![A-Za-z])',
+    re.IGNORECASE)
+
+
+def has_echo_sentence(value):
+    """译文里是否夹着「一整句英文」（模型当检索用、没真翻译）。
+
+    触发过的事故：某条简介被模型原样吐回英文（`LIST OF ALL MY JAILBREAKS`、
+    `The only downloader you need.`），写进 KV 后「看中文」视图显示英文，
+    而且下一轮它不再是「新增」，永远修不好。
+
+    判据刻意保守：要求 ≥2 个停用词，成对引号里的名称不算，`for` 单独不算。
+    在真实译表 2037 条上命中 3 条、全是误报（正常译文夹了英文游戏名），
+    所以调用方还必须叠加「整条零汉字」才允许删 —— 见 main() 里的第三类清理。
+    这是启发式，不是证明。
+    """
+    if not isinstance(value, str):
+        return False
+    hits = 0
+    for m in STOPWORD.finditer(value):
+        start, end = m.span()
+        # 被成对引号包住的名称不算：「…（The Super Game Agent）」
+        # 「论文《Code Generation with Flow Engineering》的官方实现」
+        opened = any(k in value[:start] for k in _OPEN_QUOTES)
+        closed = any(k in value[end:] for k in _CLOSE_QUOTES)
+        if opened and closed:
+            continue
+        # `for` 出现在名称里的概率远高于出现在句子里的（MCP Toolbox **for** Databases）
+        if m.group(0).lower() == 'for':
+            continue
+        hits += 1
+        if hits >= 2:
+            return True
+    return False
+
 
 def log(*a):
     print(*a, flush=True)
@@ -81,7 +123,7 @@ def strip_index(x):
     m = INDEX_PREFIX.match(x)
     return x[m.end():] if m else x
 
-def http(method, url, data=None, headers=None, timeout=120, stdin_text=None):
+def http(method, url, data=None, headers=None, timeout=120, stdin_text=None, body_text=None):
     """发送 HTTP 请求，返回 (http_status, body)。网络层失败时 http_status = 0。
 
     ★ stdin_text 走 --data-binary @-（不落临时文件）。
@@ -99,7 +141,11 @@ def http(method, url, data=None, headers=None, timeout=120, stdin_text=None):
            '-w', '\n%{http_code}', '-X', method, url]
     for k, v in (headers or {}).items():
         cmd += ['-H', '%s: %s' % (k, v)]
-    if stdin_text is not None:
+    if body_text is not None:
+        # 小请求体直接放 argv（不经过管道）。保留给需要显式 body 的调用方；
+        # 大请求体仍然走 stdin，避免 argv 长度上限和 ps 泄漏。
+        cmd += ['--data-binary', body_text]
+    elif stdin_text is not None:
         cmd += ['--data-binary', '@-']
     elif data is not None:
         cmd += ['--data-binary', '@' + data]
@@ -195,35 +241,56 @@ def collect():
                 texts.add(d)
     return sorted(texts)
 
-def gemini_translate(batch, key):
-    """单 key 翻译一批。返回 list / 'RATE' / None。
+def _prompt(batch):
+    return (
+        'Translate each numbered item into natural Simplified Chinese. '
+        'Keep repo names, product names, code identifiers, version numbers and URLs unchanged. '
+        'Output exactly the same number of items separated by ' + SPLIT +
+        ' on its own line. No numbering, no explanations.\n\n' +
+        # ★ 分隔符必须插在条目之间：「'\n' + SPLIT + '\n'.join(...)」因运算符
+        #   优先级只会在最前面放一个 SPLIT，条目之间全是裸换行。
+        ('\n' + SPLIT + '\n').join('%d. %s' % (i + 1, t) for i, t in enumerate(batch))
+    )
+
+
+def _strict_prompt(text):
+    return (
+        'Translate the following single text into natural Simplified Chinese. '
+        'Keep repo names, product names, code identifiers, version numbers and URLs unchanged. '
+        'Translate every sentence completely - do not summarise and do not copy the original English. '
+        'Output only the translation, nothing else.\n\n' + text
+    )
+
+
+def gemini_translate(batch, key, strict=False):
+    """单 key 翻译一批。返回 list / 'RATE' / 失败原因字符串。
+
+    strict=True 按「单条、只要译文」的提示词重试。用途见 worker 的单条兜底：
+    批量提示词下模型偶尔把某条当成检索、原样吐回英文，换个说法通常就好了。
 
     免费档 lite 模型经常 503（high demand），必须退避重试；
     多个模型之间也要轮流试，单一模型被限流时还能救回来。
     """
     body = {
-        'contents': [{'parts': [{'text': (
-            'Translate each numbered item into natural Simplified Chinese. '
-            'Keep repo names, product names, code identifiers, version numbers and URLs unchanged. '
-            'Output exactly the same number of items separated by ' + SPLIT +
-            ' on its own line. No numbering, no explanations.\n\n' +
-            # ★ 分隔符必须插在条目之间：「'\n' + SPLIT + '\n'.join(...)」因运算符
-            #   优先级只会在最前面放一个 SPLIT，条目之间全是裸换行。
-            ('\n' + SPLIT + '\n').join('%d. %s' % (i + 1, t) for i, t in enumerate(batch))
-        )}]}],
+        'contents': [{'parts': [{'text': _strict_prompt(batch[0]) if strict else _prompt(batch)}]}],
         'generationConfig': {'temperature': 0, 'maxOutputTokens': 8192},
     }
     payload = json.dumps(body, ensure_ascii=False)
 
     saw_rate = False
+    last_reason = 'unknown'
     for attempt in range(4):
         for model in MODELS:
-            url = ('https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s'
-                   % (model, key))
-            code, out = http('POST', url, headers={'Content-Type': 'application/json'},
+            # ★ key 走请求头，不进 URL：`?key=` 会出现在 curl 命令行、错误日志
+            #   和 `curl -w` 拼出来的输出里，一旦某处把 URL 打出来就泄露凭据。
+            #   （注意：这不是状态码解析的修复 —— 实测旧写法 200/400 都能正确解析。）
+            code, out = http('POST',
+                             'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent' % model,
+                             headers={'Content-Type': 'application/json', 'x-goog-api-key': key},
                              timeout=180, stdin_text=payload)
             if code != 200 or not out.strip():
                 # 429/5xx 也要看清：旧实现 `code != 0` 恒假，靠 body 里找 "429" 猜
+                last_reason = 'HTTP %s' % code
                 if code == 429:
                     saw_rate = True
                     break
@@ -231,9 +298,11 @@ def gemini_translate(batch, key):
             try:
                 d = json.loads(out)
             except Exception:
+                last_reason = '响应不是 JSON'
                 continue
             if 'error' in d:
                 msg = json.dumps(d['error'], ensure_ascii=False)
+                last_reason = msg[:120]
                 if '429' in msg or 'RESOURCE_EXHAUSTED' in msg:
                     saw_rate = True
                     break            # 换 key 才有意义，别在这把模型都试一遍
@@ -244,16 +313,36 @@ def gemini_translate(batch, key):
                 # 推理模型会额外返回 thought 块（带 thought:true）；拼进去会污染译文。
                 txt = ''.join(p.get('text', '') for p in parts_all if not p.get('thought'))
             except Exception:
+                last_reason = '响应缺 candidates/content'
+                continue
+            finish = cand.get('finishReason')
+            if finish not in (None, 'STOP'):
+                # MAX_TOKENS：输出被 8192 上限切断，条目数可能刚好对得上，
+                # 但每条都被砍了尾巴。这种「形状对、内容残缺」的结果必须当失败，
+                # 不能写进 KV —— 写进去的残缺译文会让该条永远不再重翻。
+                last_reason = 'finishReason=%s' % finish
                 continue
             parts = [strip_index(x.strip()).strip() for x in txt.split(SPLIT)]
-            if len(parts) != len(batch):
+            if len(parts) == len(batch):
+                short = [i for i, (src, zh) in enumerate(zip(batch, parts))
+                         if zh and len(HAN.findall(src)) >= 5
+                         and len(HAN.findall(zh)) < MIN_ZH_RATIO * len(HAN.findall(src))]
+                if short:
+                    # 单条时条数恒为 1，finishReason 也是 STOP —— 唯一能看出
+                    # 「被砍短」的信号就是「原文大半是汉字，译文却几乎没几个汉字」。
+                    # 真机长简介（tmux..、日志半截）就是这样漏进来的。
+                    parts = None
+            if parts is None or len(parts) != len(batch):
                 # 被截断或合并：多半是批次太大，交给上层拆小重试
+                last_reason = ('译文被砍短（汉字占比不足 %d%%）' % (MIN_ZH_RATIO * 100)
+                               if parts is None else
+                               '输出条数 %d != 请求 %d' % (len(parts), len(batch)))
                 continue
             return parts
         if saw_rate:
             return 'RATE'
         time.sleep(3 * (attempt + 1))    # 503 退避：3s / 6s / 9s
-    return None
+    return last_reason
 
 def main():
     if not (CF_ACC and CF_TOK):
@@ -290,14 +379,27 @@ def main():
     # 只会一直留在表里当错误译文，前端「看中文」显示「3. 基于 Selkies…」）。
     dirty += [k for k, v in table.items()
               if k not in dirty and isinstance(v, str) and INDEX_PREFIX.match(v) and is_zh(k)]
+    # 第三类：整条译文里一个汉字都没有，且是英文句子 —— 模型「检索」而不是翻译，
+    # 把原文整句塞回来了，这条在「看中文」视图下等于没翻。
+    #
+    # ★ 判据必须收到「零汉字」，不能只靠「夹着英文句子」：
+    #   实测真实译表 2037 条里，has_echo_sentence 命中 3 条，全是误报 ——
+    #   「Realm of the Mad God Exalt 的 C# Windows 伴侣应用…」这类正常译文只是
+    #   夹了英文游戏名/书名。删掉它们会被重新翻译、又同样命中，天天白烧额度。
+    #   零汉字 + 英文句 = 确定的伪译文，没有歧义。
+    dirty += [k for k, v in table.items()
+              if k not in dirty and isinstance(v, str)
+              and not HAN.search(v) and has_echo_sentence(v)]
     for k in dirty:
         del table[k]
     if dirty:
-        log('    清理无效译文 %d 条（序号前缀 / 原文已是中文）' % len(dirty))
+        log('    清理无效译文 %d 条（序号前缀 / 原文已是中文 / 混进英文整句）' % len(dirty))
 
     todo = [t for t in texts if t not in table]
     log('3/5 新增 %d 条' % len(todo))
     if not todo and not dirty:
+        # 走到这里说明「没有待译条目」⇒ 本轮一条都没尝试 ⇒ 失败数必为 0。
+        # 注意不要在这里引用 fails：上面的翻译段还没定义它。
         log('无新增，结束（%.1fs）' % (time.time() - t0))
         return 0
     if not todo:
@@ -372,12 +474,27 @@ def main():
                             log('    key#%d 对不齐，拆成 %d+%d 重试'
                                 % (idx + 1, mid, len(batch) - mid))
                         else:
-                            with lock:
-                                fails[0] += 1
-                            log('    key#%d 单条失败，跳过' % (idx + 1))
+                            # ★ 单条兜底：模型把这一条当检索、原样吐回英文时，
+                            #   批量提示词下它每天都会同样失败（12-07 真机就是这样
+                            #   连挂两次）。换「只翻这一条」的说法重试一次；
+                            #   仍然不合格才算失败 —— 不放松校验，只多给一次机会。
+                            res2 = gemini_translate(batch, k, strict=True)
+                            if (isinstance(res2, (list, tuple)) and len(res2) == 1
+                                    and isinstance(res2[0], str)
+                                    and res2[0].strip() and res2[0].strip() != batch[0].strip()):
+                                with lock:
+                                    table[batch[0]] = res2[0].strip()
+                                    added[0] += 1
+                                log('    key#%d 单条严格重试成功 +1（首次原因：%s）'
+                                    % (idx + 1, res))
+                            else:
+                                with lock:
+                                    fails[0] += 1
+                                log('    key#%d 单条失败，跳过（原因：%s / 严格重试：%s）'
+                                    % (idx + 1, res, res2))
                         break
                     new = 0
-                    failed = 0
+                    bad = []
                     with lock:
                         for src, zh in zip(batch, res):
                             zh = zh.strip() if isinstance(zh, str) else ''
@@ -385,11 +502,31 @@ def main():
                                 table[src] = zh
                                 new += 1
                             else:
-                                failed += 1
+                                bad.append(src)
                         added[0] += new
-                        fails[0] += failed
+                    # ★ 单条兜底：模型偶尔把某条当成检索、原样吐回英文（zh == src），
+                    #   批量提示词下它每天都会同样失败 —— 12-07 真机就是连挂两次，
+                    #   而 Actions 只在最后一条失败时变红，前面几天静默失败。
+                    #   换「只翻这一条」的说法重试一次；仍然不合格才算失败，
+                    #   校验一条都不放松，只是多给一次机会。
+                    for src in bad:
+                        res2 = gemini_translate([src], k, strict=True)
+                        if (isinstance(res2, (list, tuple)) and len(res2) == 1
+                                and isinstance(res2[0], str)
+                                and res2[0].strip() and res2[0].strip() != src.strip()):
+                            with lock:
+                                table[src] = res2[0].strip()
+                                added[0] += 1
+                                new += 1
+                            log('    key#%d 单条严格重试成功 +1（首次不合格：%s）'
+                                % (idx + 1, src[:40]))
+                        else:
+                            log('    key#%d 单条严格重试仍失败，跳过（%s）'
+                                % (idx + 1, res2 if not isinstance(res2, list) else '仍不合格'))
+                    with lock:
+                        fails[0] += len(batch) - new
                     log('    key#%d 完成一批 +%d / 失败 %d，累计新增 %d'
-                        % (idx + 1, new, failed, added[0]))
+                        % (idx + 1, new, len(batch) - new, added[0]))
                     break
             finally:
                 with lock:
