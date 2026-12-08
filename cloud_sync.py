@@ -479,9 +479,10 @@ def main():
                             #   连挂两次）。换「只翻这一条」的说法重试一次；
                             #   仍然不合格才算失败 —— 不放松校验，只多给一次机会。
                             res2 = gemini_translate(batch, k, strict=True)
-                            if (isinstance(res2, (list, tuple)) and len(res2) == 1
-                                    and isinstance(res2[0], str)
-                                    and res2[0].strip() and res2[0].strip() != batch[0].strip()):
+                            ok2 = (isinstance(res2, (list, tuple)) and len(res2) == 1
+                                   and isinstance(res2[0], str) and res2[0].strip()
+                                   and res2[0].strip() != batch[0].strip() and is_zh(res2[0]))
+                            if ok2:
                                 with lock:
                                     table[batch[0]] = res2[0].strip()
                                     added[0] += 1
@@ -498,7 +499,7 @@ def main():
                     with lock:
                         for src, zh in zip(batch, res):
                             zh = zh.strip() if isinstance(zh, str) else ''
-                            if zh and zh != src:
+                            if zh and zh != src and is_zh(zh):
                                 table[src] = zh
                                 new += 1
                             else:
@@ -511,9 +512,10 @@ def main():
                     #   校验一条都不放松，只是多给一次机会。
                     for src in bad:
                         res2 = gemini_translate([src], k, strict=True)
-                        if (isinstance(res2, (list, tuple)) and len(res2) == 1
-                                and isinstance(res2[0], str)
-                                and res2[0].strip() and res2[0].strip() != src.strip()):
+                        ok2 = (isinstance(res2, (list, tuple)) and len(res2) == 1
+                               and isinstance(res2[0], str) and res2[0].strip()
+                               and res2[0].strip() != src.strip() and is_zh(res2[0]))
+                        if ok2:
                             with lock:
                                 table[src] = res2[0].strip()
                                 added[0] += 1

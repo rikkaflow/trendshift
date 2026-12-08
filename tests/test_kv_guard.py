@@ -435,6 +435,33 @@ check('严格重试仍回吐 → rc=1', rc == 1, 'rc=%s' % rc)
 check('严格重试仍回吐 → 不写 KV', len(puts) == 0, 'puts=%d' % len(puts))
 
 
+# [10] 半翻译（夹着假名/英文、不是中文）不能当成功写进表
+print('[10] 译文必须自身「像中文」')
+JA = 'How the Active Directory works 2026 - Windows Server 2025 の Active Directory の仕組みを解説する日本語ドキュメント'
+# 真机实测：单独翻这条日文时模型会回「Active Directory の仕組み 2026 - ... 的 Active Directory ...」，
+# 夹着假名、不是中文；旧代码只判 zh != src，于是把它当成功写进 KV。
+puts.clear()
+cs.gemini_translate = lambda batch, key, strict=False: ['Active Directory の仕組み 2026 - Windows Server 2025 の Active Directory']
+rc = run_main(200, json.dumps({'existing': '已有译文'}, ensure_ascii=False), texts=(JA,))
+check('夹假名的半翻译 → 不写 KV', len(puts) == 0, 'puts=%d' % len(puts))
+check('夹假名的半翻译 → 退出码非零', rc == 1, 'rc=%s' % rc)
+
+# 对照：合格译文照常写入
+puts.clear()
+cs.gemini_translate = lambda batch, key, strict=False: ['2026 年 Active Directory 工作原理 - 讲解 Windows Server 2025 域服务机制']
+rc = run_main(200, json.dumps({'existing': '已有译文'}, ensure_ascii=False), texts=(JA,))
+check('合格译文 → rc=0', rc == 0, 'rc=%s' % rc)
+check('合格译文 → 写入一次', len(puts) == 1, 'puts=%d' % len(puts))
+
+# 严格重试拿到合格译文时仍然要能落地
+puts.clear()
+def strict_ok(batch, key, strict=False):
+    return ['2026 年 Active Directory 工作原理 - 讲解 Windows Server 2025 域服务机制'] if strict else ['Active Directory の仕組み 2026']
+cs.gemini_translate = strict_ok
+rc = run_main(200, json.dumps({'existing': '已有译文'}, ensure_ascii=False), texts=(JA,))
+check('严格重试拿到合格译文 → 落地', len(puts) == 1 and rc == 0, 'puts=%d rc=%s' % (len(puts), rc))
+
+
 cs.http = real_http
 print()
 if fails:
