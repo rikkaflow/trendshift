@@ -21,8 +21,8 @@ function run(html) {
 }
 const arms = [
   ['横扫不再切栏目', 'if (next) switchTab(next);', 'if (next) return;', '标签点击与横扫复用 switchTab'],
-  ['长按手柄要求被删除', "const row = ev.target.closest('.orow');", "const handle = ev.target.closest('[data-grip]'); const row = handle && handle.closest('.orow');", '长按拖动从栏目行启动，不需额外手柄'],
-  ['拖动结果不再应用到列表 DOM', "orderDraft.forEach(id => list.appendChild(body.querySelector('[data-order-id=\"' + id + '\"]')));", 'orderDraft.forEach(id => id);', '拖动时按指针位置更新列表 DOM 顺序'],
+  ['长按整行入口被恢复成手柄入口', "const row = ev.target.closest('.orow');", "const handle = ev.target.closest('[data-grip]'); const row = handle && handle.closest('.orow');", '长按拖动从栏目行启动，不需额外手柄'],
+  ['拖动结果不再应用到列表 DOM', "orderDraft = moveTabOrder(orderDraft, from, targetIndex);", 'orderDraft = orderDraft.slice();', '拖动时按指针位置更新列表 DOM 顺序'],
   ['旧上下箭头重新混入面板', "'<button class=\"oic\" data-eye=\"' + id + '\" aria-label=\"'", "'<button class=\"oic\" data-up=\"' + i + '\">↑</button><button class=\"oic\" data-down=\"' + i + '\">↓</button>' + '<button class=\"oic\" data-eye=\"' + id + '\" aria-label=\"'", '移除了上下箭头排序按钮和事件分支'],
 ];
 let bad = 0;

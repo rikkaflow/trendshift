@@ -2274,7 +2274,7 @@ function openOrderView(){
 
 function renderOrderPanel(){
   const firstVisible = orderDraft.find(id => !hiddenDraft.has(id));
-  const rows = orderDraft.map((id, i) => {
+  const rows = orderDraft.map(id => {
     const off = hiddenDraft.has(id);
     const isDefault = !off && id === firstVisible;
     return '<div class="orow' + (off ? ' off' : '') + (isDefault ? ' def' : '') + '" data-order-id="' + id + '" ' +
@@ -2332,10 +2332,10 @@ function renderOrderPanel(){
     const from = orderDraft.indexOf(orderDrag.id);
     const overIndex = orderDraft.indexOf(over.dataset.orderId);
     const before = ev.clientY < rect.top + rect.height / 2;
-    const to = before ? overIndex : overIndex + 1;
-    if (from < 0 || to < 0 || to > orderDraft.length || from === to || (from + 1 === to && !before)) return;
-    const item = orderDraft.splice(from, 1)[0];
-    orderDraft.splice(to > from ? to - 1 : to, 0, item);
+    const to = overIndex + (before ? 0 : 1);
+    const targetIndex = from < to ? to - 1 : to;
+    if (from < 0 || targetIndex < 0 || targetIndex >= orderDraft.length || from === targetIndex || (from + 1 === to && !before)) return;
+    orderDraft = moveTabOrder(orderDraft, from, targetIndex);
     orderDrag.moved = true;
     orderDraft.forEach(id => list.appendChild(body.querySelector('[data-order-id="' + id + '"]')));
   };

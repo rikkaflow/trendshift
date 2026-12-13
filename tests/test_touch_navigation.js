@@ -60,7 +60,7 @@ check('栏目切换清理期次、搜索、主题二级页并重置分页', /st\
 check('横扫仅在列表监听，忽略鼠标与控件', /\$\('#list'\)\.addEventListener\('pointerdown'/.test(html) && /ev\.pointerType === 'mouse'/.test(html) && /closest\('a,button,input,select,textarea/.test(html));
 check('横扫要求明显水平位移且避免误开卡片', /Math\.abs\(dx\) < 72/.test(html) && /suppressSwipeClick/.test(html));
 check('长按拖动从栏目行启动，不需额外手柄', /const row = ev\.target\.closest\('\.orow'\)/.test(orderBody) && !/data-grip|o-grip/.test(html) && /pressTimer = setTimeout\(\(\) => \{/.test(orderBody) && /\}, 320\)/.test(orderBody));
-check('拖动时按指针位置更新列表 DOM 顺序', /elementFromPoint/.test(orderBody) && /list\.appendChild/.test(orderBody) && /orderDraft = moveTabOrder\(orderDraft, from, to\)/.test(orderBody));
+check('拖动时按指针位置更新列表 DOM 顺序', /elementFromPoint/.test(orderBody) && /list\.appendChild/.test(orderBody) && /orderDraft = moveTabOrder\(orderDraft, from, targetIndex\)/.test(orderBody));
 check('隐藏项、恢复默认、完成按钮仍保留', /data-eye/.test(orderBody) && /id="oReset"/.test(orderBody) && /id="oDone"/.test(orderBody));
 check('移除了旧排序按钮的禁用和隐藏态样式', !/\.oic\[disabled\]|\.oic\.on/.test(html));
 check('最少保留一个栏目', /hiddenDraft\.size < orderDraft\.length - 1/.test(orderBody));
