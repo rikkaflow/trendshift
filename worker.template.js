@@ -124,25 +124,34 @@ function buildData(rows) {
   return { t: Date.now(), rows, g, periods, langs: langCatalog(rows) };
 }
 
-async function allData(tf, ctx) {
-  const hit = memData.get(tf);
-  if (hit && Date.now() - hit.t < CACHE_TTL * 1000) return hit;
-  if (inflight.has(tf)) return await inflight.get(tf);
+const TTL_FLOOR = 1;
+async function allData(tf, ctx, options = {}) {
+  const ttl = Math.max(TTL_FLOOR, Number(options.ttl) || CACHE_TTL);
+  const scope = options.scope || '';
+  /* 雷达需要比榜单更短的源快取：上游期次一天内最多更新一次，
+     但同一 Worker isolate 可能长期复用。仅改 /api/radar 的响应 max-age 不够，
+     因为下游 allData 默认仍把原始数据留 6 小时。scope 让 radar 与榜单共享同 URL
+     之外还拥有独立的解析缓存和 Edge Cache key，不会污染榜单现有 6 小时热缓存。 */
+  const key = (scope ? scope + ':' : '') + tf;
+  const hit = memData.get(key);
+  if (hit && Date.now() - hit.t < ttl * 1000) return hit;
+  if (inflight.has(key)) return await inflight.get(key);
 
   const p = (async () => {
-    const res = await cached('https://ts.internal/up/' + tf, CACHE_TTL, async () => {
+    const cacheKey = 'https://ts.internal/up/' + (scope ? scope + '/' : '') + tf;
+    const res = await cached(cacheKey, ttl, async () => {
       const r = await fetch(UP + tf + '/' + tf + '-all.json', {
-        headers: { 'user-agent': UA }, cf: { cacheTtl: CACHE_TTL, cacheEverything: true },
+        headers: { 'user-agent': UA }, cf: { cacheTtl: ttl, cacheEverything: true },
       });
       if (!r.ok) throw new Error('upstream ' + r.status);
       return await r.text();
     }, ctx);
     const data = buildData(await res.json());
-    memData.set(tf, data);
+    memData.set(key, data);
     return data;
   })();
-  inflight.set(tf, p);
-  try { return await p; } finally { inflight.delete(tf); }
+  inflight.set(key, p);
+  try { return await p; } finally { inflight.delete(key); }
 }
 
 function slim(e) {
@@ -499,6 +508,7 @@ async function api(url, ctx, env, request) {
      所以用三条正交的轴相乘：
        相关（在用户兴趣内）× 意外（大概率没听过）× 有价值（真能用）
      任一为 0 结果就是 0：只相关 = 仿制品，只意外 = 噪声，只高星 = 熟面孔。
+     ★ 再乘一个新鲜度：每次打开都该是「新发现」，不能把历史最高分当永久榜首。
      分数在服务端算，改判据不用重新部署前端。 */
   if (path === '/api/radar') {
     const seed = (p.get('seed') || '').toLowerCase();   // 可选：以某个仓库为起点
@@ -546,47 +556,90 @@ async function api(url, ctx, env, request) {
       return Math.min(s, 1);
     };
 
-    /* 候选池：趋势镜像里的全部历史仓库（2020 个）+ 可选种子仓库的邻居 */
-    const pool = new Map();
+    /* 候选池随镜像更新，不把历史最高分当永久榜首。
+       日期取各榜「期次开始日」，不是仓库创建日，也不是请求时间。
+       ★ 时段按「每个榜自己的节奏」量：四个榜的「最新一期」并不是同一天
+         （12-12 实测 daily 到 12-12，weekly 只到 W50=12-07，monthly 到 12-01，yearly 到 01-01）。
+         若统一拿全局最新日当零点，weekly 会凭空背 5 天「过期」、yearly 背 345 天，
+         而那是镜像发布节奏，不是项目变旧。 */
+    const periodDate = (tf, key) => {
+      const text = String(key || '');
+      let m, date;
+      if (tf === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        date = Date.parse(text + 'T00:00:00Z');
+        if (Number.isFinite(date) && new Date(date).toISOString().slice(0, 10) !== text) return 0;
+      } else if (tf === 'weekly' && (m = /^(\d{4})-W(\d{2})$/.exec(text)) && +m[2] >= 1 && +m[2] <= 53) {
+        const jan4 = new Date(Date.UTC(+m[1], 0, 4));
+        date = jan4.getTime() - ((jan4.getUTCDay() + 6) % 7) * 864e5 + (+m[2] - 1) * 7 * 864e5;
+      } else if (tf === 'monthly' && (m = /^(\d{4})-M(\d{2})$/.exec(text)) && +m[2] >= 1 && +m[2] <= 12) {
+        date = Date.UTC(+m[1], +m[2] - 1, 1);
+      } else if (tf === 'yearly' && /^\d{4}$/.test(text)) date = Date.UTC(+text, 0, 1);
+      return Number.isFinite(date) ? date : 0;
+    };
+    const now = Date.now();
+    /* 新鲜度：以「该榜自己最新一期」为零点，30 天半衰期。
+       抽成纯函数是为了让测试能从模板里原样切出来对拍（写死的期望值：30 天 = 0.5）。 */
+    const freshnessOf = (ageDays) => Math.pow(0.5, Math.max(0, ageDays) / 30);
+    const pool = new Map(), sources = {}, latest = {}, missing = [];
     for (const src of ['daily', 'weekly', 'monthly', 'yearly']) {
       let data;
-      try { data = await allData(src, ctx); } catch (e) { continue; }
+      try { data = await allData(src, ctx, { ttl: 300, scope: 'radar' }); } catch (e) { missing.push(src); continue; }
+      sources[src] = data.periods[0] || '';
+      latest[src] = periodDate(src, sources[src]);
       for (const e of data.rows) {
         const k = e.full_name.toLowerCase();
+        const at = periodDate(src, e.period_key);
         let cur = pool.get(k);
         if (!cur) {
           cur = {
-            n: e.full_name, d: e.description || '', l: e.language || '',
-            s: e.stars_total || 0, c: e.created_at || '',
-            t: e.tags || [], best: e.rank, periods: 0, seen: new Set(),
+            n: e.full_name, d: '', l: '', s: 0, c: '', t: [],
+            best: e.rank, periods: 0, seen: new Set(), at: 0, tf: '', period: '',
           };
           pool.set(k, cur);
         }
-        if (e.description && !cur.d) cur.d = e.description;
-        cur.s = Math.max(cur.s, e.stars_total || 0);
+        /* 镜像按新→旧排列；不能让旧记录覆盖最新简介/语言/星数。 */
+        if (at > cur.at || !cur.period) {
+          Object.assign(cur, { d: e.description || '', l: e.language || '',
+            s: e.stars_total || 0, c: e.created_at || cur.c, t: e.tags || cur.t,
+            at, tf: src, period: e.period_key });
+        }
         cur.best = Math.min(cur.best, e.rank);
-        if (!cur.seen.has(e.period_key)) { cur.seen.add(e.period_key); cur.periods++; }
+        const identity = src + ':' + e.period_key;
+        if (!cur.seen.has(identity)) { cur.seen.add(identity); cur.periods++; }
       }
     }
-    for (const v of pool.values()) delete v.seen;
+    if (missing.length === 4) throw new Error('radar upstream unavailable');
 
     const out = [];
     for (const e of pool.values()) {
       if (lang && (e.l || '').toLowerCase() !== lang) continue;
       const r = relOf(e), s = surOf(e.s), v = valOf(e);
-      const score = r * s * v;
-      if (score <= 0.01) continue;
+      const base = r * s * v;
+      if (base <= 0.01) continue;
+      /* ★ 零点用「该榜最新一期」，不用 now：见上面那段注释（逐榜节奏）。 */
+      const age = e.at ? Math.max(0, (latest[e.tf] - e.at) / 864e5) : Infinity;
+      /* 30 天半衰期，保留 20% 拾遗权重；旧项目仍能被发现，但不永久霸榜。
+         （实测：半衰期改成 7 天或 180 天，[4] 两条单调断言立即翻红——参数被钉住。） */
+      const fresh = freshnessOf(age);
+      const score = base * (0.2 + 0.8 * fresh);
       out.push({
         n: e.n, d: e.d, l: e.l, s: e.s, c: e.c, t: e.t,
         best: e.best, periods: e.periods,
+        last_seen: e.at ? new Date(e.at).toISOString().slice(0, 10) : '',
+        last_tf: e.tf, last_period: e.period, recent: age <= 7,
+        age: Number.isFinite(age) ? Math.round(age) : null,
         rel: Math.round(r * 100) / 100,
         sur: Math.round(s * 100) / 100,
         val: Math.round(v * 100) / 100,
-        score: Math.round(score * 1000) / 1000,
+        fresh: Math.round(fresh * 100) / 100,
+        score: Math.round(score * 10000) / 10000,
       });
     }
-    out.sort((a, b) => b.score - a.score);
-    return json({ n: out.length, items: out.slice(0, n), pool: pool.size }, 900);
+    out.sort((a, b) => b.score - a.score || b.last_seen.localeCompare(a.last_seen) || a.n.localeCompare(b.n));
+    const latestAt = Math.max(0, ...Object.values(latest).filter(Number.isFinite));
+    return json({ n: out.length, items: out.slice(0, n), pool: pool.size,
+      as_of: latestAt ? new Date(latestAt).toISOString().slice(0, 10) : '',
+      sources, missing, generated_at: new Date(now).toISOString() }, 300);
   }
 
 

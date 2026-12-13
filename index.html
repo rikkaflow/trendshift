@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Trendshift</title>
 <meta name="theme-color" content="#0b0d12">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -12,6 +13,8 @@
 :root{
   --bg:#0b0d12; --card:#151922; --card2:#1b2029; --line:#242a35;
   --fg:#e8ecf3; --dim:#8b93a3; --acc:#7c8cff; --good:#4ade80; --warn:#fbbf24;
+  /* 内容区最大宽度：手机上是 100%，平板/桌面收在可读宽度内 */
+  --sheet:min(1280px, 100%);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--fg);
@@ -51,6 +54,11 @@ header{position:sticky;top:0;z-index:20;background:#0b0d12;
   font-variant-numeric:tabular-nums}
 .radar-axes .sc{margin-left:auto;color:var(--acc);font-weight:700}
 .rcard{border-left:2px solid #2b3350}
+.radar-focus{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.radar-focus .chip{cursor:pointer;padding:4px 10px;font-size:12px}
+.radar-focus .chip.on{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
+.rdesc{-webkit-line-clamp:2}
+.rcard .chips{margin-top:7px}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
 .tabs::-webkit-scrollbar{display:none}
@@ -125,6 +133,9 @@ footer a{color:var(--acc)}
 /* 无限滚动：哨兵不可见，只用于触发加载 */
 .sentinel{height:1px}
 .pgroup{display:block}
+/* 期次标题：只在宽屏网格里显示（手机上原来是连续列表，不额外加视觉噪声） */
+.pgroup-h{display:none;font-size:12px;font-weight:650;color:var(--dim);letter-spacing:.4px;
+  padding:6px 2px 2px}
 
 /* 二级列表返回 */
 .backlink{color:var(--acc);font-weight:600;font-size:12px;margin-right:8px;
@@ -202,6 +213,88 @@ body.detail header,body.detail main,body.detail footer{display:none}
 .hrow .p{color:var(--dim);font-variant-numeric:tabular-nums;min-width:84px}
 .hrow .r{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:650}
 .hrow .g{color:var(--good);font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
+
+/* ---------- 应用外壳与列表布局 ----------
+   桌面浏览器默认有白底和外层滚动条：这里把主题色也写进 color-scheme，
+   否则宽屏下会露出一圈白边。 */
+html{background:var(--bg);color-scheme:dark}
+body{min-height:100vh;display:flex;flex-direction:column}
+
+/* 外壳统一限宽：手机上等于原样（100%），宽屏上收在可读宽度内 */
+header{width:100%;max-width:var(--sheet);margin:0 auto;left:0;right:0}
+main{width:100%;max-width:var(--sheet);margin:0 auto;flex:1 1 auto}
+footer{width:100%;max-width:var(--sheet);margin:0 auto}
+
+/* ★ iPad / 宽屏：卡片走网格。
+   为什么不是给容器加 padding：iPad 横屏 1180–1366 CSS px 足够放 3 列，
+   只加侧边距会浪费半屏宽度，而且列表还是一列窄条，读起来更累。 */
+@media (min-width:700px){
+  main.grid .pgroup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1 / -1;gap:10px}
+  main.grid .pgroup-h{display:block;grid-column:1 / -1}
+  main.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;align-content:start;padding-top:14px}
+  main.grid .card{margin-bottom:0;padding:14px}
+  /* 期次标题、提示条、加载按钮必须跨整行，否则会被挤进某一列 */
+  main.grid .pgroup-h{grid-column:1 / -1}
+  main.grid .noise-bar{grid-column:1 / -1;margin:2px 0 0}
+  main.grid .radar-head{grid-column:1 / -1;margin:2px 0 6px}
+  main.grid .empty,
+  main.grid .err{grid-column:1 / -1}
+  main.grid .sentinel{grid-column:1 / -1}
+  main.grid .loadmore-btn{grid-column:1 / -1}
+  main.grid .sect,
+  main.grid .kv{grid-column:1 / -1}
+  main.grid .desc{-webkit-line-clamp:3}
+  main.grid .rcard{margin-bottom:0}
+  .radar-more{grid-column:1 / -1}
+  /* 骨架屏也要是网格，否则加载时一列、加载完变两列，页面会跳 */
+  main.grid .skel{margin-bottom:0}
+}
+@media (min-width:1040px){
+  main.grid,main.grid .pgroup{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* 竖屏 iPad（768px）用两列，不硬塞三列——三列会让仓库名和描述都挤成一团 */
+@media (min-width:700px) and (max-width:1039px) and (min-height:900px){
+  main.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* 平板：触摸目标更大、下拉框不再被 48% 卡住 */
+@media (min-width:700px){
+  .tab{padding:8px 16px;font-size:14px}
+  .fbtn{padding:7px 14px;font-size:13px}
+  select,input{padding:9px 11px;font-size:14px}
+  select{max-width:320px}
+  .card{padding:14px}
+  .name{font-size:15.5px}
+  .rank{width:32px;flex:0 0 32px}
+}
+
+/* 桌面（鼠标/触控板）：悬停反馈 + 双列容器下的内容页居中 */
+@media (hover:hover) and (pointer:fine){
+  .card{cursor:pointer;transition:border-color .15s,background .15s}
+  .card:hover{border-color:#33405c;background:var(--card2)}
+  .tab:hover{border-color:#33405c}
+  .tag:hover{border-color:#33405c}
+  .radar-focus .chip:hover{border-color:var(--acc)}
+}
+
+/* 详情页：宽屏下限制正文行长（一行 60–70 个英文字符才是可读宽度），
+   详情内容居中，而不是把 1300px 宽的文字拉成一行 */
+@media (min-width:700px){
+  .pbar{padding:12px 20px}
+  .pbody{padding:20px 24px 48px}
+  .d-title{font-size:22px}
+  .pbody > *{max-width:860px;margin-left:auto;margin-right:auto;width:100%}
+  .pbody .spark{max-width:860px}
+  .pbody .pactions{max-width:860px}
+}
+
+/* 横屏手机（高度很小）：把吸顶头部压薄，避免吃掉半个屏幕 */
+@media (max-height:520px) and (min-width:700px){
+  header{padding:6px 14px 4px}
+  .top{margin-bottom:6px}
+}
+
 </style>
 </head>
 <body>
@@ -381,17 +474,25 @@ const save = (key, val) => {
 };
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch(e) { return null; } };
 const cache = new Map();
+const API_MEM_TTL = 5 * 60 * 1000;
 
 async function api(path, params){
   const u = new URL(path, location.href);
   for (const [kk, vv] of Object.entries(params || {})) if (vv != null) u.searchParams.set(kk, vv);
   const key = u.toString();
-  if (cache.has(key)) return cache.get(key);
+  if (cache.has(key)) {
+    const hit = cache.get(key);
+    /* 雷达服务器端缓存仅 5 分钟；如果本机 Map 不过期，离开页面很久后回来仍会
+       直接复用旧响应，与 visibilitychange 刷新形成假动态。严格镜像服务端 TTL。 */
+    if (path === 'api/radar' && Date.now() - (hit._clientCachedAt || 0) >= API_MEM_TTL) cache.delete(key);
+    else return hit;
+  }
   const r = await fetch(u, { headers: { accept: 'application/json' } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
   // Worker 兜底错误对象：不能当数据用，否则渲染时 d.items 为 undefined 直接崩
   if (j && j.error) throw new Error(j.error);
+  if (path === 'api/radar') Object.defineProperty(j, '_clientCachedAt', { value: Date.now(), configurable: true });
   cache.set(key, j);
   return j;
 }
@@ -732,6 +833,10 @@ function updateFcount(){
 function render(){
   const d = st.data;
   bindNoiseBar();
+  /* 榜单与雷达走网格（宽屏多列）；热议/主题/统计是单列信息流，误进网格会被切成碎块 */
+  if (!(d && (d.radar || (d.items && !d.search && (d.periods || d.period))))) {
+    const l = $('#list'); if (l) l.classList.remove('grid');
+  }
   if (st.err) {
     $('#list').innerHTML = '<div class="err">加载失败：' + esc(st.err) + '<br><button id="retry">重试</button></div>';
     const b = $('#retry'); if (b) b.onclick = () => refresh(true);
@@ -799,10 +904,11 @@ function boardView(){
   return pages;
 }
 function pageHtml(pg){
+  const head = '<div class="pgroup-h">' + esc(pg.period) + '</div>';
   const dim = st.showNoise && pg.drop.length
     ? pg.drop.map(d => card(d.item, pg.prev, d.reasons)).join('')
     : '';
-  return '<div class="pgroup" data-period="' + esc(pg.period) + '">' +
+  return '<div class="pgroup" data-period="' + esc(pg.period) + '">' + head +
     (pg.drop.length ? noiseBarHtml(pg.drop.length, whySummary(pg.drop)) : '') +
     pg.keep.map(e => card(e, pg.prev)).join('') +
     dim +
@@ -812,6 +918,7 @@ function pageHtml(pg){
 function renderBoard(full){
   const pages = boardView();
   const list = $('#list');
+  list.classList.add('grid');            // 宽屏两/三列，手机上该规则不生效
   if (!pages.length) { list.innerHTML = ''; list.dataset.rendered = '0'; return; }
   st.noiseCount = pages.reduce((n, p) => n + p.drop.length, 0);
   updateFcount();
@@ -966,56 +1073,144 @@ function T(text){
 }
 function descOf(e){ return T(e.d || ''); }
 
-/* ================= 雷达：发现，而不是「相似」 =================
-   官方详情页的 You might also like 优化相关性——最像某仓库的东西必然是它的
-   仿制品（实测 minimind 页面 8 条全是 minimind 复刻）。雷达要的是惊喜，
-   所以用三条正交的轴相乘：
-     相关（在兴趣内）× 意外（大概率没听过）× 有价值（真能用）
-   任一为 0 就是 0：只相关 = 仿制品，只意外 = 噪声，只高星 = 熟面孔。
-   分数在服务端算（/api/radar），改判据不用重新部署前端。 */
-function radarCard(e, i){
-  const stars = k(e.s);
-  const why = [];
-  if (e.rel >= 0.8) why.push('对口');
-  if (e.sur >= 0.8) why.push('冷门');
-  if (e.val >= 0.7) why.push('扎实');
+/* ================= 雷达：让它每次打开都值得逛 =================
+   ① 本机记忆：见过的不删除，只往后挪（服务端 300 秒缓存对所有人都一样，
+      个人化只能放在本机）。记的是「本次已呈现」，不是永久拉黑——清空即可全部回来。
+   ② 探索提示：按方向筛一筛（移动端 / 代理 / AI / 折腾 / 媒体），
+      筛选只作用在已取回的候选上，不额外打接口。
+   ③ 卡片答三件事：它是什么、为什么值得看（「再看一眼」）、什么时候上的榜。
+   ④ 新鲜度可见：响应里的 as_of 直接显示，「新」不再靠感觉。 */
+const RADAR_SEEN_MAX = 240;
+
+/* 已呈现过的降到后面；都看过时按最久没看排序，避免饱和后又固定在榜首。
+   返回完整候选，不把已看项目永久过滤掉。 */
+function radarRotate(items, seen) {
+  const list = Array.isArray(items) ? items : [];
+  const history = Array.isArray(seen) ? seen : [];
+  const known = new Set(history);
+  if (!known.size) return list.slice();
+  const fresh = [], rest = [];
+  for (const e of list) (known.has(e.n) ? rest : fresh).push(e);
+  const recency = new Map(history.map((name, i) => [name, i]));
+  rest.sort((a, b) => recency.get(a.n) - recency.get(b.n));
+  return fresh.concat(rest);
+}
+
+/* 方向筛选：文件名与描述里都能命中，保持原有排序。空数组 = 不过滤。 */
+const RADAR_FOCUS = {
+  mobile: /android|ios|flutter|kotlin|dart|swift|jetpack|compose|apk|tablet/i,
+  proxy: /proxy|vpn|clash|v2ray|sing-box|vless|vmess|trojan|mihomo|tunnel|wireguard/i,
+  ai: /\bai\b|\bllm\b|agent|gemini|claude|chatgpt|codex|mcp|prompt|rag|embedding/i,
+  maker: /self-?host|docker|homelab|automation|cli|terminal|tui|dashboard|devtool/i,
+  media: /music|video|player|reader|manga|comic|anime|photo|image|ffmpeg|subtitle/i,
+};
+function radarFilter(items, focus) {
+  const re = RADAR_FOCUS[focus];
+  if (!re) return Array.isArray(items) ? items.slice() : [];
+  return (items || []).filter(e => re.test((e.n || '') + ' ' + (e.d || '') + ' ' + (e.t || []).join(' ')));
+}
+
+/* 仅记本机最近呈现过的候选，最多 240 条；旧项目仍留在池里。
+   名单按最久→最近排列，下一轮优先未见 / 最久没见的，不会饱和后固定在同一批。 */
+function radarSeenGet() {
+  const v = read('ts:radar:seen');
+  return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(-RADAR_SEEN_MAX) : [];
+}
+function radarSeenSet(names) {
+  const shown = new Set((names || []).filter(x => typeof x === 'string'));
+  const history = radarSeenGet().filter(name => !shown.has(name)).concat([...shown]);
+  save('ts:radar:seen', history.slice(-RADAR_SEEN_MAX));
+}
+
+function radarWhy(e) {
+  const bits = [];
+  if (e.recent) bits.push('近期新上榜');
+  /* ★ 「冷门」判据必须是绝对星数，不能只看三轴分数：
+     4.8 万星的仓库 surOf 约 0.03，被打个「新鲜」就贴上「冷门」标签是自相矛盾的文案
+     （实测抓到的例子：ccch1mneyyy/dsh-Go 48,203★ 被标成「新鲜」）。
+     与 surOf 的平台期对齐：1000 星以下才算冷门。 */
+  if ((e.s || 0) < 1000) bits.push('千星以内');
+  if (e.periods <= 2 && e.periods > 0) bits.push('首次被看见');
+  if (e.rel >= 0.8) bits.push('对口');
+  if (e.val >= 0.8) bits.push('口碑扎实');
+  if (!bits.length) bits.push('值得一看');
+  return bits.slice(0, 3);
+}
+
+function radarCard(e, i) {
+  const why = radarWhy(e);
+  const when = e.last_period ? (e.last_tf === 'daily' ? e.last_period.slice(5) :
+    e.last_tf === 'weekly' ? e.last_period.replace(/^\d{4}-/, '') : e.last_period) : '';
   return '<article class="card rcard" data-name="' + esc(e.n) + '">' +
-    '<div class="rank' + (i === 0 ? ' r1' : i === 1 ? ' r2' : i === 2 ? ' r3' : '') + '">' + (i + 1) + '</div>' +
     '<div class="body">' +
       '<div class="l1"><span class="name">' + esc(e.n) + '</span>' +
-        '<span class="gain">' + stars + '★</span></div>' +
-      '<div class="meta">' +
-        (e.l ? esc(e.l) + ' · ' : '') +
-        '最好第 ' + e.best + ' 名 · 上榜 ' + e.periods + ' 期' +
-      '</div>' +
-      (e.d ? '<div class="desc" data-i18n="' + esc(e.d) + '">' + esc(T(e.d)) + '</div>' : '') +
+        '<span class="gain">' + k(e.s) + '★</span></div>' +
+      '<div class="desc rdesc" data-i18n="' + esc(e.d || '') + '">' + esc(T(e.d) || e.d || '') + '</div>' +
       '<div class="chips">' +
-        (e.t || []).slice(0, 3).map(t => '<span class="chip">' + esc(t) + '</span>').join('') +
+        (e.l ? '<span class="chip lang">' + esc(e.l) + '</span>' : '') +
         why.map(w => '<span class="chip radar-why">' + w + '</span>').join('') +
+        (when ? '<span class="chip">' + esc(when) + ' 上榜</span>' : '') +
+        '<span class="chip">上榜 ' + e.periods + ' 期 · 最好第 ' + e.best + '</span>' +
       '</div>' +
-      /* 三轴明细：让「为什么推这个」可查。不做黑盒推荐。 */
+      /* 三轴明细保留：不做黑盒推荐 */
       '<div class="radar-axes">' +
         '<span>对口 ' + Math.round(e.rel * 100) + '</span>' +
         '<span>冷门 ' + Math.round(e.sur * 100) + '</span>' +
         '<span>扎实 ' + Math.round(e.val * 100) + '</span>' +
-        '<span class="sc">' + e.score.toFixed(2) + '</span>' +
+        '<span>新鲜 ' + Math.round((e.fresh == null ? 0 : e.fresh) * 100) + '</span>' +
+        '<span class="sc">' + Number(e.score || 0).toFixed(2) + '</span>' +
       '</div>' +
     '</div></article>';
 }
 
-function renderRadar(d){
-  const items = (d && d.items) || [];
-  if (!items.length) {
+let radarFocus = '';
+/* 同一份响应只排一次：翻译、筛选或详情返回不能边读边换序。新请求使用新对象开一轮。 */
+const radarViews = new WeakMap();
+function renderRadar(d) {
+  const all = (d && d.items) || [];
+  let view = d && radarViews.get(d);
+  if (!view && d) {
+    view = { ordered: radarRotate(all, radarSeenGet()), limit: 20, recorded: new Set() };
+    radarViews.set(d, view);
+  }
+  const candidates = radarFilter(view ? view.ordered : [], radarFocus);
+  const items = candidates.slice(0, view ? view.limit : 20);
+  if (!all.length) {
     $('#list').innerHTML = '<div class="empty">雷达暂时没找到候选<br>' +
       '<span style="font-size:12px">可能是候选池太小，或兴趣画像太窄</span></div>';
     return;
   }
+  /* 只登记实际渲染的卡片，方向筛选不把其他方向一起算作已看。 */
+  const newlyShown = items.filter(e => !view.recorded.has(e.n)).map(e => e.n);
+  if (newlyShown.length) {
+    radarSeenSet(newlyShown);
+    newlyShown.forEach(name => view.recorded.add(name));
+  }
+  $('#list').classList.add('grid');      // 宽屏多列；手机上该规则不生效
+  const asOf = d.as_of ? '数据更新到 ' + d.as_of : '数据日期未知';
+  const focusChips = [['', '全部']].concat(Object.entries({ mobile: '移动端', proxy: '代理', ai: 'AI 与智能体', maker: '折腾与自建', media: '影音与阅读' }))
+    .map(([id, label]) => '<button class="chip focus' + (radarFocus === id ? ' on' : '') +
+      '" data-focus="' + id + '">' + label + '</button>').join('');
   const head = '<div class="radar-head">' +
-    '<div class="radar-t">雷达 <span class="radar-n">' + items.length + ' / ' + (d.pool || 0) + '</span></div>' +
-    '<div class="radar-sub">按「对口 × 冷门 × 扎实」排序。分数低不代表不好，只代表不够意外。' +
-    '点开任意一条可以看仓库详情。</div>' +
+    '<div class="radar-t">雷达 <span class="radar-n">' + items.length + ' 个 · 池 ' + (d.pool || 0) + '</span></div>' +
+    '<div class="radar-sub">对口 × 冷门 × 扎实 × 新鲜，四项相乘。' + esc(asOf) +
+    '；见过的不删除、只往后排。</div>' +
+    '<div class="radar-focus">' + focusChips + '</div>' +
   '</div>';
-  $('#list').innerHTML = head + items.map(radarCard).join('');
+  const empty = items.length ? '' : '<div class="empty">这个方向今天没有新面孔<br>' +
+    '<span style="font-size:12px">换一个方向，或点「全部」</span></div>';
+  const more = candidates.length > items.length && view && view.limit < view.ordered.length
+    ? '<button class="loadmore-btn radar-more">继续探索（再看 20 个）</button>' : '';
+  $('#list').innerHTML = head + items.map(radarCard).join('') + more + empty;
+  const moreBtn = $('#list .radar-more');
+  if (moreBtn) moreBtn.onclick = () => {
+    view.limit = Math.min(view.limit + 20, view.ordered.length);
+    renderRadar(d);
+  };
+  /* 筛选点击：就地重绘，不发请求（候选已在本地） */
+  document.querySelectorAll('.radar-focus .focus').forEach(b => {
+    b.onclick = () => { radarFocus = b.dataset.focus; renderRadar(d); };
+  });
 }
 
 /* ================= 过滤器（减法，不是加栏目） =================
@@ -1246,13 +1441,17 @@ function card(e, prev, reasons){
 
 async function refresh(force){
   const token = ++st.refreshToken;
+  st.fetching = true;
   const snap = { tf: st.tf, lang: st.lang, q: st.q, topicSlug: st.topicSlug };
   if (force) { cache.clear(); }
   st.data = null; st.err = null;
   skeleton(5);
   try {
     if (st.tf === 'radar') {
-      st.data = { radar: await api('api/radar', { n: 40 }) };
+      const radar = await api('api/radar', { n: 120 });
+      if (token !== st.refreshToken) return;
+      /* 每次进入是新一轮，筛选与详情返回仍复用这一轮的对象。 */
+      st.data = { radar: Object.assign({}, radar, { _clientCachedAt: radar._clientCachedAt }) };
     } else if (st.tf === 'mentions') {
       st.data = { mentions: await api('api/mentions') };
     } else if (st.tf === 'topics') {
@@ -1309,6 +1508,9 @@ async function refresh(force){
     } else {
       st.err = (e && e.message) || String(e);
     }
+  } finally {
+    /* 迟到的旧请求不能把新请求的「进行中」标志清掉 */
+    if (token === st.refreshToken) st.fetching = false;
   }
   render();
   if (st.data) translateView();
@@ -1794,6 +1996,7 @@ function bindControls(){
 
 function resetPaging(){
   st.pages = null; st.periodsLeft = null; st.hasMore = false; st.loading = false;
+  st.fetching = false;
   st.bview = null;
   st.autoLoads = 0; st.needManual = false;
   st.pagingToken = (st.pagingToken || 0) + 1;   // 作废进行中的翻页
@@ -2379,6 +2582,19 @@ function openFromHash(){
   renderState(view);
   return state.v;
 }
+
+/* ★ 回到前台 → 雷达重新取一次。
+   平板上常见用法是「打开、放着、晚上再拿起来」，旧实现只有首屏那一次请求，
+   于是看到的还是打开时那份（服务端缓存 300 秒，隔夜必然过期）。
+   只刷新雷达这一个视图：榜单翻页/搜索不需要在后台发请求。
+   护栏：正在加载、或在详情页/主题二级页时不动（避免把人从读的地方拽走）。 */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || st.tf !== 'radar') return;
+  if (st.fetching || st.loading || !st.data || !st.data.radar) return;
+  if (document.body.classList.contains('detail')) return;
+  if (Date.now() - (st.data.radar._clientCachedAt || 0) < API_MEM_TTL) return;
+  refresh(false);
+});
 
 loadTabPrefs();
 loadFilters();

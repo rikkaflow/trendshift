@@ -12,3 +12,5 @@ node tests/test_default_tab.js
 node tests/test_snapshot_key.js
 node tests/test_tr_contract.js
 node tests/test_worker_runtime.js
+node tests/test_radar_live.js
+node tests/test_radar_live_mutants.js

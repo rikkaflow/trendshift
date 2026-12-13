@@ -1,4 +1,4 @@
-const CACHE = 'trendshift-v7';
+const CACHE = 'trendshift-v8';
 
 /* 弱网/假连接时 fetch 可能长时间不返回，用户会被卡在骨架屏 */
 function withTimeout(promise, ms){
