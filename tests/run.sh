@@ -9,6 +9,8 @@ node tests/test_regressions.js
 node tests/test_noise.js
 node tests/test_radar.js
 node tests/test_default_tab.js
+node tests/test_touch_navigation.js
+node tests/test_touch_navigation_mutants.js
 node tests/test_snapshot_key.js
 node tests/test_tr_contract.js
 node tests/test_worker_runtime.js
