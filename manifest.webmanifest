@@ -1,15 +1,18 @@
 {
   "name": "Trendshift",
   "short_name": "Trendshift",
-  "description": "GitHub 趋势榜：今日/本周/本月/今年，全语言筛选，仓库详情与排名走势",
+  "description": "GitHub 趋势榜：今日/本周/本月/今年，全语言筛选，仓库详情与排名走势；雷达按「对口 × 冷门 × 扎实 × 新鲜」发现新仓库",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0b0d12",
   "theme_color": "#0b0d12",
   "lang": "zh-CN",
-  "categories": ["developer", "news"],
+  "categories": [
+    "developer",
+    "news"
+  ],
   "icons": [
     {
       "src": "icon-192.png",

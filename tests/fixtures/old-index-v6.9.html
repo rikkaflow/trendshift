@@ -1,0 +1,1935 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trendshift</title>
+<meta name="theme-color" content="#0b0d12">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#0b0d12; --card:#151922; --card2:#1b2029; --line:#242a35;
+  --fg:#e8ecf3; --dim:#8b93a3; --acc:#7c8cff; --good:#4ade80; --warn:#fbbf24;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC",sans-serif}
+a{color:inherit;text-decoration:none}
+header{position:sticky;top:0;z-index:20;background:#0b0d12;
+  border-bottom:1px solid var(--line);padding:10px 14px 8px}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.logo{font-weight:700;font-size:17px;letter-spacing:-.2px}
+.logo b{color:var(--acc)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:6px 13px;border-radius:999px;border:1px solid var(--line);
+  background:var(--card);color:var(--dim);font-size:13px;white-space:nowrap;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tab.on{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
+.row2{display:flex;gap:6px;margin-bottom:6px}
+.row2:last-child{margin-bottom:0}
+select,input{font:inherit;font-size:13px;color:var(--fg);background:var(--card);
+  border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-width:0}
+select{max-width:48%}
+input{flex:1}
+main{padding:12px 14px 40px}
+.card{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:12px;margin-bottom:8px}
+.card:active{background:var(--card2)}
+.rank{width:26px;flex:0 0 26px;font-variant-numeric:tabular-nums;font-weight:700;
+  font-size:13px;color:var(--dim);padding-top:2px;text-align:center}
+.rank.r1{color:#f5c542}.rank.r2{color:#c9d2e3}.rank.r3{color:#d08a52}
+.body{flex:1;min-width:0}
+.l1{display:flex;align-items:baseline;gap:8px}
+.name{font-weight:650;font-size:15px;word-break:break-word;color:var(--fg)}
+.gain{margin-left:auto;font-size:13px;font-weight:700;color:var(--good);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.meta{font-size:12px;color:var(--dim);margin-top:2px}
+.desc{font-size:13px;color:#b9c1cf;margin-top:6px;display:-webkit-box;
+  -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--card2);
+  color:var(--dim);border:1px solid var(--line)}
+.chip.new{color:#0b0d12;background:var(--good);border-color:var(--good);font-weight:600}
+.chip.rise{color:var(--warn);border-color:#3a3320;background:#231d10}
+.chip.lang{color:var(--acc);border-color:#2b3350;background:#181d2b}
+.chip.up{color:#4ade80;border-color:#1e3a2a;background:#12241a}
+.chip.down{color:#f87171;border-color:#3a2020;background:#241313}
+.empty,.err{text-align:center;color:var(--dim);padding:40px 10px;font-size:14px}
+.err button{margin-top:12px;border:1px solid var(--line);background:var(--card);
+  border-radius:9px;padding:8px 16px}
+footer{color:var(--dim);font-size:11px;text-align:center;padding:0 20px 30px;line-height:1.8}
+footer a{color:var(--acc)}
+.skel{height:78px;border-radius:14px;background:linear-gradient(90deg,#151922,#1c2130,#151922);
+  background-size:200% 100%;animation:sh 1.2s infinite;margin-bottom:8px}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* 主题 / 统计 / 开发者 组件 */
+.grp{margin-bottom:18px}
+.grp-h{font-size:12px;font-weight:650;color:var(--dim);letter-spacing:.4px;
+  margin-bottom:8px;text-transform:uppercase}
+.tag{display:inline-block;margin:0 6px 6px 0;padding:7px 12px;border-radius:9px;
+  background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--fg)}
+.tag:active{background:var(--card2)}
+.av{width:22px;height:22px;border-radius:50%;flex:0 0 22px;object-fit:cover;
+  background:var(--card2)}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;font-size:13px}
+.bar-l{width:96px;flex:0 0 96px;color:var(--fg);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.bar-t{flex:1;height:16px;background:var(--card);border-radius:5px;overflow:hidden;
+  border:1px solid var(--line)}
+.bar-f{height:100%;background:linear-gradient(90deg,#7c8cff,#4ade80);border-radius:4px}
+.bar-v{width:62px;flex:0 0 62px;text-align:right;color:var(--dim);
+  font-variant-numeric:tabular-nums;font-size:12px}
+
+/* 统计栏 3 个下拉框均分宽度，避免被全局 max-width:48% 挤在一起 */
+#rowStats select{flex:1;max-width:none;min-width:0}
+
+/* 冷门语言手动加载按钮 */
+.loadmore-btn{display:block;width:100%;margin:14px 0 6px;padding:12px;
+  border-radius:11px;border:1px solid var(--line);background:var(--card);
+  color:var(--dim);font-size:13px}
+
+/* 无限滚动：哨兵不可见，只用于触发加载 */
+.sentinel{height:1px}
+.pgroup{display:block}
+
+/* 二级列表返回 */
+.backlink{color:var(--acc);font-weight:600;font-size:12px;margin-right:8px;
+  text-transform:none;letter-spacing:0}
+
+/* 热议全文 */
+.mhead{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.mmeta{font-size:12px;color:var(--dim);margin-bottom:14px}
+.mbody{font-size:15px;line-height:1.72;color:var(--fg);white-space:pre-wrap;
+  word-break:break-word;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:14px}
+
+/* 排序面板 */
+.hint{font-size:12px;color:var(--dim);margin-bottom:14px;line-height:1.6}
+/* 「再按一次返回退出」提示：列表根上第一次返回不退出，只给一条轻提示 */
+#exitHint{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));
+  transform:translate(-50%,14px);background:rgba(30,35,46,.96);color:var(--fg);
+  border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-size:13px;
+  opacity:0;pointer-events:none;z-index:99;display:none;
+  box-shadow:0 6px 22px rgba(0,0,0,.45);white-space:nowrap}
+/* 不用 opacity 过渡：后台标签页里 transition 不推进，提示会卡在不可见状态。
+   显隐靠 display 切换，即时生效。 */
+#exitHint.on{opacity:1;transform:translate(-50%,0);display:block}
+.olist{display:flex;flex-direction:column;gap:7px}
+.orow{display:flex;align-items:center;gap:7px;background:var(--card);
+  border:1px solid var(--line);border-radius:11px;padding:9px 10px}
+.orow.off{opacity:.42}
+.oname{flex:1;font-size:14px;font-weight:600}
+.oic{width:38px;height:32px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card2);font-size:12px;color:var(--fg);display:grid;place-items:center}
+.oic[disabled]{opacity:.3}
+.oic.on{color:var(--dim);border-style:dashed}
+
+/* 详情页：与列表互斥显示的普通文档流，不用 fixed 覆盖层
+   （fixed + 合成层在部分 Android WebView 上整层不绘制） */
+.page{display:none;flex-direction:column;background:var(--bg);min-height:100vh}
+.page.on{display:flex}
+body.detail header,body.detail main,body.detail footer{display:none}
+.pbar{display:flex;align-items:center;gap:10px;padding:10px 14px;
+  border-bottom:1px solid var(--line);background:#0b0d12;position:sticky;top:0;z-index:5}
+.back{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);
+  background:var(--card);display:grid;place-items:center;font-size:16px;flex:0 0 32px}
+.pbar .t{font-weight:650;font-size:15px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;flex:1}
+.pbody{flex:1;padding:16px 14px calc(28px + env(safe-area-inset-bottom,0px))}
+.d-title{display:block;font-size:19px;font-weight:750;line-height:1.3;
+  word-break:break-word;margin-bottom:8px;color:var(--fg)}
+.d-title:active{color:var(--acc)}
+.d-sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px}
+.d-desc{font-size:14px;color:#c6cdda;line-height:1.62}
+.tr-note{font-size:11px;color:var(--dim);margin-top:6px;display:flex;align-items:center;gap:8px}
+.tr-note button{font-size:11px;color:var(--acc);text-decoration:underline}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 4px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:11px;
+  padding:10px 8px;text-align:center}
+.cell b{display:block;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.25}
+.cell span{font-size:10.5px;color:var(--dim);display:block;margin-top:2px}
+.sect{margin-top:22px}
+.sect-h{font-size:12px;font-weight:650;color:var(--dim);letter-spacing:.4px;
+  text-transform:uppercase;margin-bottom:9px}
+.spark{width:100%;height:104px;display:block}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:13px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kv dt{color:var(--dim);white-space:nowrap}
+.kv dd{margin:0;word-break:break-word}
+.kv a{color:var(--acc)}
+.pactions{display:flex;gap:8px;margin-top:22px}
+.btn{flex:1;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card2);font-size:14px;font-weight:650}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#0b0d12}
+.hist{display:flex;flex-direction:column;gap:5px}
+.hrow{display:flex;align-items:center;gap:10px;font-size:13px;
+  background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 11px}
+.hrow .p{color:var(--dim);font-variant-numeric:tabular-nums;min-width:84px}
+.hrow .r{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:650}
+.hrow .g{color:var(--good);font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo">Trend<b>shift</b></div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="row2" id="rowSort">
+    <select id="lang"><option value="">全部语言</option></select>
+    <select id="sort">
+      <option value="rank">按榜单排名</option>
+      <option value="gain">按涨星数</option>
+      <option value="total">按总星数</option>
+    </select>
+  </div>
+  <div class="row2" id="rowStats" style="display:none">
+    <select id="stYear"></select>
+    <select id="stMonth"></select>
+    <select id="stMetric">
+      <option value="stars">新增 Star</option>
+      <option value="forks">新增 Fork</option>
+    </select>
+  </div>
+  <div class="row2" id="rowPeriod">
+    <select id="period"></select>
+    <input id="q" type="search" placeholder="搜仓库/描述（全期次）" autocomplete="off">
+  </div>
+</header>
+<main id="list"></main>
+<footer>
+  数据源 <a href="https://trendshift.io" target="_blank" rel="noopener">trendshift.io</a>
+  （第三方静态镜像，每日 20:17 UTC 同步）· 描述默认机翻中文，可在详情页切原文
+</footer>
+
+<div id="exitHint" role="status" aria-live="polite">再按一次返回退出</div>
+
+<div class="page" id="page">
+  <div class="pbar">
+    <button class="back" id="back">←</button>
+    <div class="t" id="ptitle"></div>
+  </div>
+  <div class="pbody" id="pbody"></div>
+</div>
+
+<script>
+/* 栏目定义。默认顺序按使用频率：日更榜单最常用，长期/统计类靠后。
+   用户可在界面里拖动排序或隐藏（存 localStorage）。 */
+const TFS = [
+  ['weekly','本周'],['daily','今日'],['mentions','热议'],['topics','主题'],
+  ['monthly','本月'],['ghtrend','热门'],['devs','开发者'],['yearly','今年'],['stats','统计'],
+];
+const DEFAULT_ORDER = TFS.map(t => t[0]);
+const TAB_LABEL = Object.fromEntries(TFS);
+const BOARD = new Set(['daily','weekly','monthly','yearly']);
+const FILTERED = new Set(['topics','ghtrend','devs','stats','mentions']);
+const st = {
+  tf:'weekly', lang:'', sort:'rank', period:null, q:'',
+  data:null, err:null, langs:null, zh:true, cur:null,
+  metric:'stars', statYear:null, statMonth:null,
+  order: null, hidden: null, mcache: null,
+  pages: null, periodsLeft: null, hasMore: false, loading: false,
+  repoToken: 0, refreshToken: 0, pendingState: null,
+};
+/* 标签顺序与隐藏项（本地持久化） */
+function loadTabPrefs(){
+  const o = read('ts:order');
+  const h = read('ts:hidden');
+  st.order = (Array.isArray(o) && o.length ? o : DEFAULT_ORDER.slice())
+    .filter(id => DEFAULT_ORDER.includes(id));
+  for (const id of DEFAULT_ORDER) if (!st.order.includes(id)) st.order.push(id);
+  st.hidden = new Set(Array.isArray(h) ? h.filter(id => DEFAULT_ORDER.includes(id)) : []);
+  // 至少要留一个可见，否则界面会空白
+  if (st.hidden.size >= DEFAULT_ORDER.length) st.hidden = new Set();
+  if (st.hidden.has(st.tf)) st.tf = st.order.find(id => !st.hidden.has(id)) || 'weekly';
+}
+function saveTabPrefs(){
+  save('ts:order', st.order);
+  save('ts:hidden', [...st.hidden]);
+}
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function k(n){
+  n = Number(n) || 0;
+  if (Math.abs(n) >= 1e6) return (n/1e6).toFixed(1).replace(/\.0$/,'') + 'M';
+  if (Math.abs(n) >= 1e3) return (n/1e3).toFixed(1).replace(/\.0$/,'') + 'k';
+  return String(n);
+}
+/* 榜单快照只留最近 6 个，防止筛选组合把配额堆满导致后续写入静默失败 */
+const KEEP_GH = 80;
+const KEEP_SNAPSHOTS = 6;
+function pruneSnapshots(){
+  try {
+    const keys = Object.keys(localStorage).filter(k => k.startsWith('ts:last:'));
+    if (keys.length <= KEEP_SNAPSHOTS) return;
+    /* 按写入时间淘汰，而不是按 key 顺序：localStorage 的键序规范上不保证是写入顺序
+       （Chrome 是插入序，但这不是契约），拿它当 LRU 可能把刚缓存的常用栏目删掉。
+       每个快照自带 ts 字段（saveSnap 写入），没有 ts 的老快照按 0 处理优先淘汰。 */
+    const withTs = keys.map(k => {
+      let t = 0;
+      try { t = (JSON.parse(localStorage.getItem(k)) || {}).ts || 0; } catch(e) {}
+      return { k, t };
+    }).sort((a, b) => a.t - b.t);
+    withTs.slice(0, withTs.length - KEEP_SNAPSHOTS).forEach(x => localStorage.removeItem(x.k));
+  } catch(e) {}
+}
+
+/* 快照键：栏目 + 语言 + 内容维度（搜索词 / 主题 slug / 统计年月）。
+   同一条栏目下的不同内容必须是不同的键，否则会互相覆盖（见 refresh 里的注释）。 */
+function snapKey(s){
+  let k = 'ts:last:' + s.tf + ':' + (s.lang || '');
+  if (s.q) k += ':q=' + s.q;
+  else if (s.tf === 'topics' && s.topicSlug) k += ':topic=' + s.topicSlug;
+  else if (s.tf === 'stats') k += ':ym=' + (st.statYear || '') + '-' + (st.statMonth || '');
+  return k;
+}
+
+/* gh:* 从不清理会慢慢撑爆 5MB 配额，最终 save 兜底把 ts:last 全删光。
+   按写入时间保留最近 80 个 —— 每条都存了 {t, v}，直接读 t 排序；
+   旧实现按 Object.keys() 顺序 slice，而 localStorage 键序规范上不保证是写入顺序，
+   可能把刚缓存的常用仓库先删掉。 */
+function pruneGh(){
+  try {
+    const keys = Object.keys(localStorage).filter(k => k.startsWith('gh:'));
+    if (keys.length <= KEEP_GH) return;
+    const withTs = keys.map(k => {
+      let t = 0;
+      try { t = (JSON.parse(localStorage.getItem(k)) || {}).t || 0; } catch(e) {}
+      return { k, t };
+    }).sort((a, b) => a.t - b.t);
+    withTs.slice(0, withTs.length - KEEP_GH).forEach(x => localStorage.removeItem(x.k));
+  } catch(e) {}
+}
+
+const save = (key, val) => {
+  try {
+    if (key.startsWith('ts:last:')) pruneSnapshots();
+    else if (key.startsWith('gh:')) pruneGh();
+    /* 快照打上写入时间：pruneSnapshots 靠它做 LRU 淘汰（不能靠 localStorage 键序） */
+    if (key.startsWith('ts:last:') && val && typeof val === 'object' && !val.ts) val.ts = Date.now();
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch(e) {
+    // 配额满了：清掉快照再试一次
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith('ts:last:')).forEach(k => localStorage.removeItem(k));
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch(e2) {}
+  }
+};
+const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch(e) { return null; } };
+const cache = new Map();
+
+async function api(path, params){
+  const u = new URL(path, location.href);
+  for (const [kk, vv] of Object.entries(params || {})) if (vv != null) u.searchParams.set(kk, vv);
+  const key = u.toString();
+  if (cache.has(key)) return cache.get(key);
+  const r = await fetch(u, { headers: { accept: 'application/json' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  // Worker 兜底错误对象：不能当数据用，否则渲染时 d.items 为 undefined 直接崩
+  if (j && j.error) throw new Error(j.error);
+  cache.set(key, j);
+  return j;
+}
+
+/* GitHub 仓库补充信息：客户端直连（api.github.com 有 CORS），缓存 6 小时。
+   未认证配额 60/h/IP，失败静默降级。 */
+async function ghInfo(name){
+  if (!/^[\w.-]+\/[\w.-]+$/.test(name)) return { ok: false };
+  const key = 'gh:' + name.toLowerCase();
+  const hit = read(key);
+  if (hit && Date.now() - hit.t < 6 * 3600 * 1000) return hit.v;
+  try {
+    const r = await fetch('https://api.github.com/repos/' + name, {
+      headers: { accept: 'application/vnd.github+json' },
+    });
+    if (!r.ok) return { ok: false, status: r.status };
+    const d = await r.json();
+    const v = {
+      ok: true,
+      stars: d.stargazers_count, forks: d.forks_count,
+      issues: d.open_issues_count, watchers: d.subscribers_count,
+      description: d.description || '',
+      homepage: d.homepage || '', topics: d.topics || [],
+      license: (d.license || {}).spdx_id || '',
+      pushed_at: d.pushed_at || '', created_at: d.created_at || '',
+      archived: !!d.archived, language: d.language || '',
+    };
+    save(key, { t: Date.now(), v });
+    return v;
+  } catch(e) {
+    return { ok: false };
+  }
+}
+
+/* 批量机翻：浏览器直连 Google（CORS 开放）。
+   每条独立请求 + 并发 6：原文本身可能含换行，合并成一批会错位对不齐。
+   8s 超时，失败保留原文，绝不阻塞渲染。 */
+function fetchWithTimeout(url, ms, opts){
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  return fetch(url, Object.assign({}, opts || {}, { signal: ctl.signal }))
+    .finally(() => clearTimeout(timer));
+}
+
+/* 翻译链路：Google 单条优先，失败退 MyMemory（配额极小）。
+   Worker /api/tr 是主通道（一次翻一整批），这里只是它挂掉时的浏览器直连兜底。 */
+
+/* Google 熔断：只在 429/403（真限流）时触发，超时/超长不算 */
+let googleDownUntil = 0;
+
+async function googleOne(text){
+  if (Date.now() < googleDownUntil) throw new Error('g skip');
+  const u = 'https://translate.googleapis.com/translate_a/single' +
+    '?client=gtx&sl=en&tl=zh-CN&dt=t&q=' + encodeURIComponent(text);
+  const r = await fetchWithTimeout(u, 6000);
+  if (r.status === 429 || r.status === 403) {
+    googleDownUntil = Date.now() + 5 * 60 * 1000;
+    throw new Error('g ' + r.status);
+  }
+  if (!r.ok) throw new Error('g ' + r.status);
+  const d = await r.json();
+  // 单条不做换行拆分，直接拼回整段
+  return (d[0] || []).map(x => x[0] || '').join('').trim();
+}
+
+async function viaMyMemory(text){
+  const u = 'https://api.mymemory.translated.net/get?langpair=en|zh-CN&q=' +
+    encodeURIComponent(text.slice(0, 480));
+  const r = await fetchWithTimeout(u, 8000);
+  if (!r.ok) throw new Error('m ' + r.status);
+  const d = await r.json();
+  const v = d && d.responseData && d.responseData.translatedText;
+  if (!v || /MYMEMORY WARNING|QUOTA/i.test(v)) throw new Error('m quota');
+  if (/^[A-Za-z\s,.'"!?-]+$/.test(v)) return '';   // 没翻出来
+  return v;
+}
+
+/* 单条翻译：Google 优先，失败退 MyMemory */
+async function translateOne(text){
+  const t = String(text).slice(0, 600);
+  if (!t.trim()) return '';
+  if (!needsTranslation(t)) return t;             // 已是中文，原样返回
+  /* Google 直连需要 CORS 头，translate.googleapis.com 现在不给（浏览器侧全部被拦），
+     一失败就熔断 10 分钟，否则每条都要白等 8 秒超时。 */
+  if (Date.now() > googleDownUntil) {
+    try {
+      const v = await googleOne(t);
+      if (v) return v;
+      googleDownUntil = Date.now() + 10 * 60 * 1000;
+    } catch(e) {
+      googleDownUntil = Date.now() + 10 * 60 * 1000;
+    }
+  }
+  try { return await viaMyMemory(t); } catch(e) { return ''; }
+}
+
+/* 翻译通道优先级：
+   ① Worker /api/tr（Groq，key 在服务端，一次请求翻一整批，含换行长文本）
+   ② 浏览器直连 Google（免费，但会限流）
+   ③ MyMemory（配额极小，最后兜底）
+
+   Groq 免费额度：1000 请求/日、8000 token/分钟。按「字符数」打包而不是固定条数，
+   否则 10 条长简介就超限；已含中文的文本直接跳过，不浪费 token。 */
+let groqDownUntil = 0;
+/* Gemini lite：250K 上下文、单 key 10 RPM，但请求数才是稀缺资源（500 次/天）。
+   把每批做大 → 请求数变少。3000 字符约 900 token，远低于上下文上限。 */
+const GROQ_CHAR_BUDGET = 3000;
+const CJK = /[\u4e00-\u9fa5]/;
+const KANA = /[\u3040-\u30ff]/;     // 日文假名
+const HANGUL = /[\uac00-\ud7af]/;    // 韩文
+
+/* 只有「本来就是中文」才跳过翻译。
+   ★ 判据必须与云端 cloud_sync.is_zh 逐条一致：不一致时，后台跳过的条目
+     会在前端每次刷新都被送去实时翻译（白耗额度，首屏还慢）。
+   ① 日文假名 / 韩文不按中文处理（日文简介里汉字很多，会被误判）
+   ② 含汉字即视为中文：中英混排里的英文基本都是 repo 名 / 版本号 / 产品名
+   ③ 短文本里没有普通小写单词才算纯专有名词（「Visual Studio Code」「SAM 3D Objects」）；
+      只看「单词数 ≤ 4」会把「A hive mind communication platform」这类正常短句也跳过 */
+function isChinese(t){
+  if (!t) return false;
+  if (KANA.test(t) || HANGUL.test(t)) return false;
+  if (CJK.test(t)) return true;
+  const words = t.match(/[A-Za-z][A-Za-z\-\.]{1,}/g) || [];
+  if (words.length > 4) return false;
+  return !words.some(w => /^[a-z]{3,}$/.test(w));
+}
+function needsTranslation(t){ return t && !isChinese(t); }
+
+async function viaWorkerGroq(texts){
+  if (Date.now() < groqDownUntil) throw new Error('gq skip');
+  const payload = JSON.stringify({ texts });
+  let r = await fetchWithTimeout('api/tr', 30000, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: payload,
+  });
+  if (r.status === 429) {
+    // 每分钟 token 限额：等 8 秒重试一次，比整轮降级划算
+    await new Promise(x => setTimeout(x, 8000));
+    r = await fetchWithTimeout('api/tr', 30000, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: payload,
+    });
+  }
+  if (!r.ok) {
+    // 429 是每分钟窗口，多 key 轮换下通常换个 key 就能过；退避别太久
+    groqDownUntil = Date.now() + (r.status === 429 ? 15 : 60) * 1000;
+    throw new Error('gq ' + r.status);
+  }
+  const d = await r.json();
+  if (!d || !Array.isArray(d.zh) || d.zh.length !== texts.length) {
+    groqDownUntil = Date.now() + 2 * 60 * 1000;
+    throw new Error('gq align');
+  }
+  /* 部分命中时 Worker 会带 error 字段且槽位为空串，
+     这些槽位要留给 Google/MyMemory 兜底，不能当成成功 */
+  if (d.error && d.zh.every(x => !x)) {
+    groqDownUntil = Date.now() + 60 * 1000;
+    throw new Error('gq ' + d.error);
+  }
+  return d.zh;
+}
+
+/* 按字符预算打包，避免长文本一批就爆 token。
+   ★ 同时受 TR_MAX_ITEMS(40) 约束：Worker 只翻前 40 条，超出部分留空槽，
+     而前端用 d.zh.length === texts.length 校验对齐 —— 旧实现只按字符切，
+     主题栏目 64 个标签总共才 767 字符 → 一包 64 条 → 长度不符 → 整批熔断 2 分钟。
+     实测：主题页 64 个标签只译出 19 个，其余长期停在英文。 */
+const TR_MAX_ITEMS = 40;
+function packBatches(texts, budget){
+  const out = [];
+  let cur = [], size = 0;
+  for (const t of texts) {
+    if (cur.length && (size + t.length > budget || cur.length >= TR_MAX_ITEMS)) {
+      out.push(cur); cur = []; size = 0;
+    }
+    cur.push(t); size += t.length;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+async function translateBatch(texts){
+  const uniq = [...new Set(texts.filter(Boolean))];
+  if (!uniq.length) return {};
+  const map = {};
+
+  /* 已是中文的直接跳过，不占额度，也不写进 st.tr
+     （写进去会被 renderRepo/renderMention 标成「机器翻译」） */
+  const todo = uniq.filter(needsTranslation);
+  if (!todo.length) return map;
+
+  for (const chunk of packBatches(todo, GROQ_CHAR_BUDGET)) {
+    try {
+      const out = await viaWorkerGroq(chunk);
+      chunk.forEach((t, n) => { if (out[n] && out[n] !== t) map[t] = out[n]; });
+      await new Promise(r => setTimeout(r, 300));
+    } catch(e) {
+      /* Worker 不可用。此时只剩浏览器直连 Google / MyMemory，
+         但 Google 的 CORS 已经全封，MyMemory 配额极小——
+         逐条串行只会让界面卡几十秒，所以只试前 2 条探测通道，
+         失败就整体放弃这一轮，留到下一轮重试。 */
+      for (const t of chunk.slice(0, 2)) {
+        const v = await translateOne(t);
+        if (v && v !== t) map[t] = v;
+      }
+      if (Date.now() < groqDownUntil || Date.now() < googleDownUntil) break;
+    }
+  }
+  return map;
+}
+
+/* ---------- 列表 ---------- */
+function skeleton(n){ $('#list').innerHTML = new Array(n).fill('<div class="skel"></div>').join(''); }
+
+/* ---------- 主题 ---------- */
+function renderTopics(topics){
+  if (!topics || !topics.length) { $('#list').innerHTML = '<div class="empty">暂无主题</div>'; return; }
+  const groups = new Map();
+  for (const t of topics) {
+    const ch = (t.n[0] || '#').toUpperCase();
+    if (!groups.has(ch)) groups.set(ch, []);
+    groups.get(ch).push(t);
+  }
+  const keys = [...groups.keys()].sort();
+  $('#list').innerHTML = keys.map(ch =>
+    '<div class="grp"><div class="grp-h">' + esc(ch) + '</div>' +
+      groups.get(ch).map(t =>
+        '<button class="tag" data-slug="' + esc(t.s) + '" data-i18n="' + esc(t.n) + '">' +
+          esc(T(t.n)) + '</button>'
+      ).join('') +
+    '</div>').join('');
+}
+
+/* ---------- 主题下的仓库 ---------- */
+function renderTopic(d){
+  const head = '<div class="grp"><div class="grp-h">' +
+    '<button class="backlink" id="topicBack">← 全部主题</button>' +
+    esc(d.slug) + ' · ' + d.items.length + ' 个仓库</div></div>';
+  /* 返回按钮必须在空列表分支之前绑定：主题被上游清空时
+     （items=0）旧实现直接 return，返回键点了没反应，页面变成死胡同。 */
+  const bindBack = () => {
+    const tb = $('#topicBack');
+    if (!tb) return;
+    tb.onclick = () => {
+      /* 冷启动直达 #topic 时栈底就是这条记录（_d=1），back 会直接退出应用 */
+      if (history.state && history.state.v && ((history.state._d) || 0) > 1) history.back();
+      else {
+        try { history.replaceState({ v: null }, '', location.pathname); } catch(e) {}
+        st.topicSlug = null;
+        refresh(false);
+      }
+    };
+  };
+  if (!d.items.length) {
+    $('#list').innerHTML = head + '<div class="empty">该主题暂无仓库</div>';
+    bindBack();
+    return;
+  }
+  $('#list').innerHTML = head + d.items.map(e =>
+    '<article class="card" data-name="' + esc(e.n) + '">' +
+      '<div class="body">' +
+        '<div class="l1"><span class="name">' + esc(e.n) + '</span>' +
+          '<span class="gain">' + k(e.s) + '★</span></div>' +
+        '<div class="meta">' + k(e.s) + '★ · ' + k(e.f) + ' fork' +
+          (e.c ? ' · 建于 ' + esc(String(e.c).slice(0, 10)) : '') + '</div>' +
+        (e.d ? '<div class="desc" data-i18n="' + esc(e.d) + '">' + esc(T(e.d)) + '</div>' : '') +
+        (e.l ? '<div class="chips"><span class="chip lang">' + esc(e.l) + '</span></div>' : '') +
+      '</div></article>').join('');
+  bindBack();
+}
+
+/* ---------- GitHub 热门仓库（长期反复上榜） ---------- */
+function renderGh(items){
+  if (!items || !items.length) { $('#list').innerHTML = '<div class="empty">暂无数据</div>'; return; }
+  $('#list').innerHTML = items.map((e, i) =>
+    '<article class="card" data-name="' + esc(e.n) + '">' +
+      '<div class="rank' + (i === 0 ? ' r1' : i === 1 ? ' r2' : i === 2 ? ' r3' : '') + '">' + (i + 1) + '</div>' +
+      '<div class="body">' +
+        '<div class="l1"><span class="name">' + esc(e.n) + '</span>' +
+          '<span class="gain">上榜 ' + e.cnt + ' 次</span></div>' +
+        '<div class="meta">历史最好第 ' + e.best + ' 名</div>' +
+        (e.d ? '<div class="desc" data-i18n="' + esc(e.d) + '">' + esc(T(e.d)) + '</div>' : '') +
+      '</div></article>').join('');
+}
+
+/* ---------- 开发者 ---------- */
+function renderDevs(items){
+  if (!items || !items.length) { $('#list').innerHTML = '<div class="empty">暂无数据</div>'; return; }
+  $('#list').innerHTML = items.map((d, i) =>
+    '<article class="card">' +
+      '<div class="rank' + (i === 0 ? ' r1' : i === 1 ? ' r2' : i === 2 ? ' r3' : '') + '">' + (i + 1) + '</div>' +
+      '<div class="body">' +
+        '<div class="l1">' +
+          (d.avatar ? '<img class="av" src="' + esc(d.avatar) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') +
+          '<span class="name">' + esc(d.name || d.login) + '</span>' +
+          '<a class="gain" href="https://github.com/' + esc(d.login) + '" target="_blank" rel="noopener">@' + esc(d.login) + '</a>' +
+        '</div>' +
+        '<div class="meta">' + k(d.followers) + ' 关注者 · ' + k(d.repos) + ' 仓库' +
+          ' · 上榜 ' + d.cnt + ' 次</div>' +
+        (d.bio ? '<div class="desc" data-i18n="' + esc(d.bio) + '">' + esc(T(d.bio)) + '</div>' : '') +
+        ((d.company || d.location) ? '<div class="chips">' +
+          (d.company ? '<span class="chip">' + esc(d.company) + '</span>' : '') +
+          (d.location ? '<span class="chip">' + esc(d.location) + '</span>' : '') +
+          '</div>' : '') +
+      '</div></article>').join('');
+}
+
+/* ---------- 统计（语言榜） ---------- */
+function renderStats(d){
+  const items = d.items || [];
+  if (!items.length) { $('#list').innerHTML = '<div class="empty">该月暂无数据</div>'; return; }
+  const max = Math.max(...items.map(x => x.v)) || 1;
+  const label = d.metric === 'forks' ? 'fork' : 'star';
+  $('#list').innerHTML =
+    '<div class="grp"><div class="grp-h">' + d.year + ' 年 ' + d.month + ' 月 · 各语言新增 ' + label + '</div></div>' +
+    items.map(x => {
+      const w = Math.max(2, Math.round(x.v / max * 100));
+      return '<div class="bar-row">' +
+        '<div class="bar-l">' + esc(x.l) + '</div>' +
+        '<div class="bar-t"><div class="bar-f" style="width:' + w + '%"></div></div>' +
+        '<div class="bar-v">' + k(x.v) + '</div>' +
+      '</div>';
+    }).join('');
+}
+
+function render(){
+  const d = st.data;
+  if (st.err) {
+    $('#list').innerHTML = '<div class="err">加载失败：' + esc(st.err) + '<br><button id="retry">重试</button></div>';
+    const b = $('#retry'); if (b) b.onclick = () => refresh(true);
+    return;
+  }
+  if (!d) return;
+
+  if (d.topics) { renderTopics(d.topics); return; }
+  if (d.topic)  { renderTopic(d.topic);  return; }
+  if (d.ghtrend) { renderGh(d.ghtrend);  return; }
+  if (d.devs)   { renderDevs(d.devs);    return; }
+  if (d.stats)  { renderStats(d.stats);  return; }
+
+  if (d.mentions) {
+    if (!d.mentions.items.length) { $('#list').innerHTML = '<div class="empty">暂无热议</div>'; return; }
+    $('#list').innerHTML = d.mentions.items.map(m => {
+      const t = (m.at || '').replace('T', ' ').slice(5, 16);
+      return '<article class="card" data-mention="' + m.id + '"' +
+        (m.repo ? ' data-name="' + esc(m.repo) + '"' : '') + '>' +
+        '<div class="body">' +
+          '<div class="l1"><span class="name">' + esc(m.repo) + '</span>' +
+            '<span class="gain" style="color:var(--dim);font-weight:600">' + esc(m.plat) + '</span></div>' +
+          '<div class="meta">@' + esc(m.author) + ' · ' + esc(t) + ' UTC</div>' +
+          (m.text ? '<div class="desc" data-i18n="' + esc(m.text) + '">' + esc(T(m.text)) + '</div>' : '') +
+          (m.repo ? '<div class="chips"><span class="chip">' + esc(m.repo) + '</span></div>' : '') +
+        '</div></article>';
+    }).join('');
+    return;
+  }
+
+  if (d.search) {
+    if (!d.search.items.length) {
+      $('#list').innerHTML = '<div class="empty">没有匹配的仓库（需 ≥2 字符）</div>';
+      return;
+    }
+    $('#list').innerHTML = d.search.items.map(e => card(e, null)).join('');
+    return;
+  }
+
+  buildPeriods(d.periods, d.period);
+  if (!d.items.length) { $('#list').innerHTML = '<div class="empty">该筛选下暂无数据</div>'; return; }
+  renderBoard(true);
+}
+
+/* 榜单累积渲染。full=true 整块重建（翻译更新/切筛选），false 时只追加新期次，
+   避免刷到第 10 期后每次触底都重绘几百张卡片。 */
+function pageHtml(pg){
+  return '<div class="pgroup" data-period="' + esc(pg.period) + '">' +
+    pg.items.map(e => card(e, pg.prev)).join('') + '</div>';
+}
+
+function renderBoard(full){
+  const pages = st.pages || [];
+  const list = $('#list');
+  if (!pages.length) { list.innerHTML = ''; list.dataset.rendered = '0'; return; }
+
+  const rendered = +(list.dataset.rendered || 0);
+  const canAppend = !full && rendered > 0 && pages.length > rendered && $('#loadmore');
+
+  if (canAppend) {
+    const extra = pages.slice(rendered).map(pageHtml).join('');
+    $('#loadmore').insertAdjacentHTML('beforebegin', extra);
+  } else {
+    list.innerHTML = pages.map(pageHtml).join('') +
+      '<div id="loadmore" class="sentinel"></div>';
+  }
+  list.dataset.rendered = String(pages.length);
+  // 先清掉上一轮的按钮，否则追加渲染后它会卡在列表中间/底部不消失
+  list.querySelectorAll('.loadmore-btn').forEach(b => b.remove());
+  if (st.needManual && st.hasMore) {
+    const btn = document.createElement('button');
+    btn.className = 'loadmore-btn';
+    btn.textContent = '加载更早期次';
+    btn.onclick = () => { st.needManual = false; st.autoLoads = 0; loadMoreBoard(); };
+    list.appendChild(btn);
+  }
+  armSentinel();
+  syncPeriodSelect();
+}
+
+/* 用 IntersectionObserver 监听底部哨兵——比 scroll 事件可靠（WebView 里 scroll 可能不派发） */
+let io = null;
+function armSentinel(){
+  const el = $('#loadmore');
+  if (!el) return;
+  if (io) io.disconnect();
+  if (!st.hasMore || !st.pages) return;
+  io = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) loadMoreBoard();
+  }, { rootMargin: '600px 0px' });
+  io.observe(el);
+}
+
+/* 加载下一页：取剩余期次里的第一个，追加到列表末尾 */
+async function loadMoreBoard(){
+  if (st.loading || !st.hasMore) return;
+  if (!BOARD.has(st.tf) || st.q) return;
+  st.loading = true;
+  const pToken = st.pagingToken || 0;
+  /* 只在「连续多次加载都没铺满一屏」时才转手动按钮：
+     冷门语言每期 1~2 条，不设限会连发几十次请求。
+     判据是「本轮新增条数」，不是「累计加载次数」——
+     后者会让主榜单滚 3 页后永久失效。 */
+  if ((st.autoLoads || 0) >= 8) {
+    st.needManual = true;
+    st.loading = false;
+    renderBoard(true);
+    return;
+  }
+  const next = (st.periodsLeft || [])[0];
+  if (!next) { st.hasMore = false; st.loading = false; renderBoard(true); return; }
+  try {
+    /* 不传 limit：Worker 默认就是 100（上限也是 100）。多传一个参数会让同一期次
+       在内存 cache / SW Cache Storage 里生成两个不同键，白占一份配额。 */
+    const d = await api('api/list', {
+      tf: st.tf, lang: st.lang, period: next, sort: st.sort,
+    });
+    // 翻页期间用户可能切了栏目/语言
+    if (pToken !== (st.pagingToken || 0) || !st.pages) { st.loading = false; return; }
+    let added = 0;
+    if (d.items && d.items.length) {
+      st.pages.push({ period: d.period || next, items: d.items, prev: d.prev || {} });
+      added = d.items.length;
+      /* 一页装满（≥20 条）说明是正常榜单，重置计数；
+         只累计「空拉」次数，这才是请求风暴的真实信号 */
+      st.autoLoads = added >= 20 ? 0 : (st.autoLoads || 0) + 1;
+    } else {
+      st.autoLoads = (st.autoLoads || 0) + 1;
+    }
+    st.periodsLeft = (st.periodsLeft || []).filter(x => x !== next);
+    st.hasMore = st.periodsLeft.length > 0;
+    /* 空期次没有新增页时不要渲染：pages.length 没变，renderBoard(false)
+       会掉进 else 分支把已滚动的几百张卡片整块重建（闪烁且滚动位置丢失）。 */
+    if (added) renderBoard(false);
+  } catch(e) {
+    // 静默失败：保持哨兵在视口外，用户继续下滑会再次触发
+    st.loading = false;
+    setTimeout(armSentinel, 1500);
+    return;
+  }
+  st.loading = false;
+  translateView();
+}
+
+let lastCheck = 0;
+let lastSync = 0;
+/* 期次选择器跟随时要读每张卡片的 getBoundingClientRect()，是强制布局。
+   scroll 事件每帧都来，直接调用会造成周期性回流；150ms 节流足够跟手。 */
+function scheduleSyncPeriod(){
+  const now = Date.now();
+  if (now - lastSync < 150) return;
+  lastSync = now;
+  syncPeriodSelect();
+}
+window.addEventListener('scroll', () => {
+  scheduleSyncPeriod();
+  const now = Date.now();
+  if (now - lastCheck < 300) return;
+  lastCheck = now;
+  checkNearBottom();
+}, { passive: true });
+
+function checkNearBottom(){
+  // 详情/排序面板打开时 header 与 main 都 display:none，scrollHeight 会塌缩，
+  // 定时器会误判「到底了」而疯狂加载旧期次，必须挡掉
+  if (document.body.classList.contains('detail')) return;
+  scheduleSyncPeriod();
+  if (!st.hasMore || st.loading || st.needManual || !BOARD.has(st.tf) || st.q) return;
+  const remain = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+  if (remain < 700) loadMoreBoard();
+}
+
+/* 顶栏期次选择器跟随滚动：取当前视口顶部所在的那一期 */
+function syncPeriodSelect(){
+  if (document.body.classList.contains('detail')) return;
+  if (!BOARD.has(st.tf) || st.q || !st.pages || !st.pages.length) return;
+  const groups = document.querySelectorAll('.pgroup');
+  if (!groups.length) return;
+  // 顶栏高度，作为「视口顶部」的判定线
+  const line = (document.querySelector('header')?.getBoundingClientRect().height || 0) + 8;
+  let cur = st.pages[0].period;
+  for (const g of groups) {
+    const r = g.getBoundingClientRect();
+    if (r.top <= line) cur = g.dataset.period;   // 已划过的最后一个
+    else break;
+  }
+  const sel = $('#period');
+  if (sel && sel.value !== cur) sel.value = cur;
+  st.period = cur;
+}
+
+/* 轮询兜底：只在有更多内容时运行，页面隐藏时自动跳过，开销可忽略 */
+setInterval(() => {
+  if (document.hidden) return;                 // 后台标签页不跑
+  if (!BOARD.has(st.tf) || !st.hasMore || st.loading) return;
+  checkNearBottom();
+}, 1200);
+
+/* 统一取译：有译文用译文，否则原文 */
+function T(text){
+  if (!text) return '';
+  const zh = st.zh ? (st.tr || {})[text] : '';
+  return zh || text;
+}
+function descOf(e){ return T(e.d || ''); }
+
+function card(e, prev){
+  const days = e.c ? (Date.now() - Date.parse(e.c)) / 864e5 : 999;
+  const chips = [];
+  if (e.l) chips.push('<span class="chip lang">' + esc(e.l) + '</span>');
+  if (days <= 30) chips.push('<span class="chip new">新项目</span>');
+  if (prev) {
+    const pr = prev[e.n];
+    if (pr == null) chips.push('<span class="chip rise">新上榜</span>');
+    else if (pr > e.r) chips.push('<span class="chip up">↑' + (pr - e.r) + '</span>');
+    else if (pr < e.r) chips.push('<span class="chip down">↓' + (e.r - pr) + '</span>');
+  }
+  if ((e.m || []).length) chips.push('<span class="chip">提及 ' + esc(e.m.join(' / ')) + '</span>');
+  for (const t of (e.t || []).slice(0, 2)) chips.push('<span class="chip">' + esc(t) + '</span>');
+
+  const r = e.r, rc = r === 1 ? ' r1' : r === 2 ? ' r2' : r === 3 ? ' r3' : '';
+  const desc = descOf(e);
+  return '<article class="card" data-name="' + esc(e.n) + '">' +
+    '<div class="rank' + rc + '">' + r + '</div>' +
+    '<div class="body">' +
+      '<div class="l1"><span class="name">' + esc(e.n) + '</span>' +
+        '<span class="gain">+' + k(e.g) + '</span></div>' +
+      '<div class="meta">' + k(e.s) + '★ · ' + k(e.f) + ' fork' +
+        (e.c ? ' · 建于 ' + esc(e.c.slice(0, 10)) : '') + '</div>' +
+      (desc ? '<div class="desc" data-i18n="' + esc(e.d || '') + '">' + esc(desc) + '</div>' : '') +
+      (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
+    '</div></article>';
+}
+
+async function refresh(force){
+  const token = ++st.refreshToken;
+  const snap = { tf: st.tf, lang: st.lang, q: st.q, topicSlug: st.topicSlug };
+  if (force) { cache.clear(); }
+  st.data = null; st.err = null;
+  skeleton(5);
+  try {
+    if (st.tf === 'mentions') {
+      st.data = { mentions: await api('api/mentions') };
+    } else if (st.tf === 'topics') {
+      st.data = st.topicSlug
+        ? { topic: await api('api/topic', { slug: st.topicSlug }) }
+        : { topics: (await api('api/topics')).topics };
+    } else if (st.tf === 'ghtrend') {
+      st.data = { ghtrend: (await api('api/ghtrending')).items };
+    } else if (st.tf === 'devs') {
+      st.data = { devs: (await api('api/devs')).items };
+    } else if (st.tf === 'stats') {
+      const now = new Date();
+      const y = st.statYear || now.getUTCFullYear();
+      const m = st.statMonth || (now.getUTCMonth() + 1);
+      st.data = { stats: await api('api/stats', { year: y, month: m, metric: st.metric }) };
+    } else if (st.q) {
+      st.data = { search: await api('api/search', { tf: st.tf, lang: st.lang, q: st.q }) };
+    } else {
+      const d = await api('api/list', { tf: st.tf, lang: st.lang, period: st.period, sort: st.sort });
+      st.period = d.period;
+      st.data = d;
+      // 无限滚动状态：从所选期次开始，只保留它及更早的期次（保持时间倒序）
+      const all = d.periods || [];
+      const startIdx = Math.max(0, all.indexOf(d.period));
+      const tail = all.slice(startIdx);          // [W46, W45, W44, ...]
+      st.pages = [{ period: d.period, items: d.items, prev: d.prev }];
+      st.periodsLeft = tail.slice(1);            // 剩余更早的
+      st.hasMore = st.periodsLeft.length > 0;
+      st.loading = false;
+      const ll = $('#list'); if (ll) ll.dataset.rendered = '0';
+    }
+    // 慢请求返回时用户可能已切栏目：丢弃，且不能写进别的栏目的缓存
+    if (token !== st.refreshToken) return;
+    /* ★ 快照键必须区分「同一栏目下的不同内容」：搜索词、主题二级页、统计月份。
+       旧键只有 tf:lang，于是「在 weekly 里搜一次关键字」会把 weekly 的离线快照
+       覆盖成搜索结果；断网再进 weekly 看到的是上次搜索的结果。
+       主题二级页同理（全部主题 vs 某个主题是两份完全不同的内容）。 */
+    save(snapKey(snap), st.data);
+  } catch (e) {
+    if (token !== st.refreshToken) return;
+    const cached = read(snapKey(snap));
+    if (cached && !cached.error) {
+      st.data = cached;
+      // 离线恢复必须同步重建分页，否则 renderBoard 只看到空 pages 就停在骨架屏
+      if (cached.items && cached.items.length) {
+        st.pages = [{ period: cached.period, items: cached.items, prev: cached.prev || {} }];
+        st.periodsLeft = null;
+        st.hasMore = false;
+        st.loading = false;
+        const ll2 = $('#list'); if (ll2) ll2.dataset.rendered = '0';
+      }
+    } else {
+      st.err = (e && e.message) || String(e);
+    }
+  }
+  render();
+  if (st.data) translateView();
+  if (st.pendingState) {
+    const ps = st.pendingState;
+    st.pendingState = null;
+    if (ps.v === 'mention') {
+      const m = findMention(ps.id);
+      if (m) { rememberMention(m); renderMention(m); }
+      else { try { history.replaceState(null, '', location.pathname); } catch(e) {} }
+    }
+  }
+}
+
+/* 机翻：先渲染原文，译文到达后原地替换。按当前视图收集要译的文本 */
+function collectTexts(){
+  const d = st.data || {};
+  const out = [];
+  const push = v => { if (v && typeof v === 'string') out.push(v); };
+  // 榜单：只从 st.pages 取（它已包含第 1 页），避免重复
+  if (BOARD.has(st.tf) && st.pages) st.pages.forEach(pg => pg.items.forEach(e => push(e.d)));
+  else if (d.items) d.items.forEach(e => push(e.d));
+  if (d.search) d.search.items.forEach(e => push(e.d));
+  if (d.topics) d.topics.forEach(t => push(t.n));
+  if (d.topic) d.topic.items.forEach(e => push(e.d));
+  if (d.ghtrend) d.ghtrend.forEach(e => push(e.d));
+  if (d.devs) d.devs.forEach(e => push(e.bio));
+  if (d.mentions) d.mentions.items.forEach(e => push(e.text));
+  return out;
+}
+
+/* 译文缓存：分两层。
+     st.trTable  — 构建期/KV 的全站表（只读，几千条，绝不进 localStorage）
+     st.trLocal  — 本机实时通道新增的少量文本（进 localStorage，跨会话复用）
+     st.tr       — 合并后的查询表
+   ★ 不能把全量表写进 localStorage：1880+ 条 ≈ 390 KB，云端每天增量，
+     早晚顶爆 5 MB 配额（配额满时 save() 的兜底会清掉所有 ts:last:* 离线快照）。
+   ★ 更不能超 800 条就截断 st.tr 本身：旧实现这么干，
+     第一次实时翻译后内存表只剩最近 800 条，滚动到旧期次整片变回英文。 */
+const TR_KEY = 'ts:trcache';
+const TR_LOCAL_MAX = 600;
+function mergeTr(map){
+  if (!map) return;
+  st.tr = Object.assign(st.tr || {}, map);
+  st.trLocal = Object.assign(st.trLocal || {}, map);
+}
+function saveTrCache(){
+  const all = Object.entries(st.trLocal || {});
+  if (all.length > TR_LOCAL_MAX) {
+    st.trLocal = Object.fromEntries(all.slice(-TR_LOCAL_MAX));
+  }
+  save(TR_KEY, st.trLocal);
+}
+function loadTrCache(){
+  const c = read(TR_KEY);
+  st.trLocal = (c && typeof c === 'object' && !Array.isArray(c)) ? c : {};
+  st.tr = Object.assign({}, st.trLocal);
+}
+
+/* 构建期生成的静态译表：全站几千条文本一次翻好，前端只查表。
+   这是主通道；本地缓存只是补最近新出现、表里还没有的文本。
+   云端表优先（质量高、每天更新），本地独有的条目保留。 */
+let trTableLoaded = false;
+/* ★ trTableReady 是「表已就位（或已判定拿不到）」的 Promise。
+   ★★ 旧实现把 trTableLoaded 在 await 之前同步置 true，而 loadTrTable() 与
+      refresh() 是并行发起的：api/list(14 KB) 几乎必然先于 tr.json(390 KB) 返回，
+      refresh() 渲染完立刻调 translateView()，此时表还没到、trTableLoaded 却已是 true，
+      translateView 查 st.tr 全 miss → 首屏 25 条全部发往 /api/tr（白耗 Gemini 额度），
+      结果还会写进 localStorage['ts:trcache'] 占配额。
+      现在：首屏渲染不等待它（秒出英文），但 translateView 收集待译文本前先等它，
+      最多等 6 秒（弱网下宁可走实时翻译，也不能让首屏一直空白）。 */
+let trTableReady = null;
+async function loadTrTable(){
+  if (trTableReady) return trTableReady;
+  trTableLoaded = true;
+  trTableReady = (async () => {
+    try {
+      const r = await fetchWithTimeout('tr.json', 20000);
+      if (!r.ok) throw new Error('tr ' + r.status);
+      const table = await r.json();
+      if (table && typeof table === 'object') {
+        st.tr = Object.assign({}, st.trLocal || {}, table);
+        /* 表晚于首屏到达：原地替换文本节点，不重建 DOM。
+           首屏因此不用等一个完整 RTT（弱网下这就是白屏和立刻出内容的差别）。 */
+        if (st.data) applyTranslations();
+        /* 表已就位后补跑一次：首屏渲染时表还没到，那些文本当时没能查表。
+           用 setTimeout 而不是直接调，避免在 trTableReady 自身执行期间 await 它。 */
+        setTimeout(() => { try { translateView(); } catch(e) {} }, 0);
+        return true;
+      }
+    } catch(e) {
+      /* 表拿不到就退回实时翻译，功能不中断 */
+      trTableLoaded = false;
+      trTableReady = null;   // 允许下次重试
+      return false;
+    }
+    return false;
+  })();
+  return trTableReady;
+}
+
+/* 只翻首屏（前 12 条）：全量翻译长文本要等十几秒，滚动时再补 */
+/* 每次最多翻 24 条未译文本；翻完再续，直到本视图全部译完。
+   这样第 13 条以后、无限滚动新加载的页都能覆盖到。 */
+const TR_CHUNK = 24;
+let trBusy = false;
+let trDirty = false;          // 忙碌期间又有新请求 → 结束后补跑一轮
+
+async function translateView(){
+  // 不直接丢弃：标记 dirty，当前这轮结束后再跑
+  if (!st.zh) return;
+  if (trBusy) { trDirty = true; return; }
+  trBusy = true;
+  try {
+    do {
+      trDirty = false;
+      /* ★ 先等静态译表就位（最多 6 秒）：表里的条目根本不该走实时通道。
+         表已经加载过就立即返回，无额外延迟。 */
+      if (trTableReady) {
+        await Promise.race([trTableReady, new Promise(r => setTimeout(r, 6000))]);
+      }
+      /* 译表覆盖绝大多数文本，实时通道只补新出现的少数几条。
+         轮次从 12 降到 4，避免表外文本把界面卡住几十秒。 */
+      for (let round = 0; round < 4; round++) {
+        const view = st.tf;
+        const seen = st.tr || {};
+        const pending = [...new Set(collectTexts().filter(t => t && !seen[t]))];
+        if (!pending.length) break;
+        const map = await translateBatch(pending.slice(0, TR_CHUNK));
+        if (!Object.keys(map).length) {
+          // 一条都没翻出来：多半是通道熔断了，不要标记，等下一轮重试
+          break;
+        }
+        mergeTr(map);
+        saveTrCache();
+        if (st.tf !== view) { trDirty = true; break; }   // 已切走，稍后补跑新视图
+        applyTranslations();                             // 只改文本节点，不重建 DOM
+        if (pending.length <= TR_CHUNK) break;
+      }
+    } while (trDirty && st.zh);
+  } finally {
+    trBusy = false;
+  }
+}
+
+/* 译文落地：只替换 data-i18n 节点的文本，不重建整个列表。
+   整表重建会让已滚动的卡片高度变化、页面跳动，开发者栏头像还会重新加载闪烁。 */
+function applyTranslations(){
+  const tr = st.tr || {};
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const src = el.dataset.i18n;
+    const zh = tr[src];
+    if (zh && el.textContent !== zh) el.textContent = zh;
+  });
+}
+
+/* ---------- 详情页 ---------- */
+function spark(series){
+  if (!series || series.length < 2) return '<div class="empty" style="padding:14px 0">历史不足两期</div>';
+  const w = 320, h = 100, pad = 8;
+  const vals = series.map(x => x.r);
+  const max = Math.max(...vals), min = Math.min(...vals);
+  const span = Math.max(1, max - min);
+  const pts = series.map((x, i) => {
+    const px = pad + (w - pad * 2) * (i / (series.length - 1));
+    const py = pad + (h - pad * 2) * ((x.r - min) / span);
+    return [px, py];
+  });
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const lastP = pts[pts.length - 1];
+  return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+    '<path d="' + d + '" fill="none" stroke="#7c8cff" stroke-width="2" stroke-linejoin="round"/>' +
+    '<circle cx="' + lastP[0].toFixed(1) + '" cy="' + lastP[1].toFixed(1) + '" r="3.5" fill="#4ade80"/>' +
+    '</svg>';
+}
+
+function fmtDate(s){ return s ? String(s).slice(0, 10) : ''; }
+
+async function renderRepo(name){
+  st.repoToken = (st.repoToken || 0) + 1;   // 必须从 0 起，否则 ++undefined=NaN 会永远不相等
+  const token = st.repoToken;             // 竞态令牌：慢请求回来时用户可能已看别的仓库
+  st.cur = name;
+  $('#ptitle').textContent = name;
+  document.title = name + ' · Trendshift';
+  document.body.classList.add('detail');
+  $('#page').classList.add('on');
+  window.scrollTo(0, 0);                 // 详情页从头看，不能沿用列表滚动量
+  const body = $('#pbody');
+  body.innerHTML = '<div class="empty">加载中…</div>';
+  body.scrollTop = 0;
+
+  /* topics/ghtrend/devs/stats/mentions 都不是榜单周期：
+     传 all 让 Worker 按 weekly→daily→monthly→yearly 找第一个有记录的榜。
+     硬回退 weekly 会让「只在 daily 上过榜」的仓库直接 404。 */
+  const qs = { name, tf: BOARD.has(st.tf) ? st.tf : 'all' };
+  const [repo, gh] = await Promise.all([
+    api('api/repo', qs).catch(e => ({ error: e.message })),
+    ghInfo(name),
+  ]);
+
+  if (token !== st.repoToken) return;    // 已切到别的仓库，丢弃这次结果
+  if (repo.error && !gh.ok) {
+    body.innerHTML = '<div class="err">加载失败：' + esc(repo.error) + '</div>';
+    return;
+  }
+
+  const lt = repo.latest || {};
+  const g = gh.ok ? gh : {};
+  const descEn = lt.d || g.description || '';   // 未上榜/旧项目靠 GitHub 简介兜底
+  let descZh = st.zh ? (st.tr || {})[descEn] : '';
+  /* 原文本来就是中文（或纯专有名词）时不该出现「正在翻译…」和切换按钮：
+     旧实现无条件渲染它们，translateBatch 又会跳过这类文本（todo 为空 → 返回 {}），
+     于是详情页先显示「正在翻译…」，随即变「原文」，点「看中文」直接报「翻译失败」。 */
+  const needTr = needsTranslation(descEn);
+  const series = repo.series || [];
+  const lang = lt.l || g.language || '';
+  const stars = g.stars != null ? g.stars : lt.s;
+  const forks = g.forks != null ? g.forks : lt.f;
+  const topics = g.topics || [];
+  const lic = g.license || '';
+
+  const histRows = series.slice().reverse().slice(0, 12).map(x =>
+    '<div class="hrow"><span class="p">' + esc(x.p) + '</span>' +
+      '<span>第 ' + x.r + ' 名</span>' +
+      '<span class="r">+' + k(x.g) + '</span></div>').join('');
+
+  const kv = [];
+  if (lang) kv.push(['语言', esc(lang)]);
+  if (lic) kv.push(['许可证', esc(lic)]);
+  if (g.archived) kv.push(['状态', '已归档']);
+  if (g.created_at || lt.c) kv.push(['创建', fmtDate(g.created_at || lt.c)]);
+  if (g.pushed_at) kv.push(['最近推送', fmtDate(g.pushed_at)]);
+  if (g.homepage && /^https?:\/\//i.test(g.homepage)) {
+    kv.push(['主页', '<a href="' + esc(g.homepage) + '" target="_blank" rel="noopener">' + esc(g.homepage) + '</a>']);
+  }
+  if (topics.length) kv.push(['标签', topics.map(t => esc(t)).join(' · ')]);
+
+  body.innerHTML =
+    '<a class="d-title" href="https://github.com/' + esc(name) + '" ' +
+      'target="_blank" rel="noopener">' + esc(name) + ' ↗</a>' +
+    '<div class="d-sub">' +
+      (lang ? '<span class="chip lang">' + esc(lang) + '</span>' : '') +
+      (lic ? '<span class="chip">' + esc(lic) + '</span>' : '') +
+      (repo.periods ? '<span class="chip">上榜 ' + repo.periods + ' 期</span>' : '') +
+      (repo.best ? '<span class="chip">最好 #' + repo.best + '</span>' : '') +
+    '</div>' +
+    (descEn ? '<div class="d-desc" id="ddesc">' + esc(descZh || descEn) + '</div>' +
+      (needTr ? '<div class="tr-note"><span>' + (descZh ? '机器翻译' : (st.zh ? '正在翻译…' : '原文')) + '</span>' +
+      '<button id="trtoggle">' + (descZh || st.zh ? '看原文' : '看中文') + '</button></div>' : '') : '') +
+
+    '<div class="grid4">' +
+      '<div class="cell"><b>' + k(stars) + '</b><span>Stars</span></div>' +
+      '<div class="cell"><b>' + k(forks) + '</b><span>Forks</span></div>' +
+      '<div class="cell"><b>' + (g.issues != null ? k(g.issues) : '—') + '</b><span>Issues</span></div>' +
+      '<div class="cell"><b>' + (g.watchers != null ? k(g.watchers) : '—') + '</b><span>关注</span></div>' +
+    '</div>' +
+
+    (series.length ? '<div class="sect"><div class="sect-h">榜单表现</div>' +
+      '<div class="grid3">' +
+        '<div class="cell"><b>#' + series[series.length - 1].r + '</b><span>当前排名</span></div>' +
+        '<div class="cell"><b>+' + k(series[series.length - 1].g) + '</b><span>本期涨星</span></div>' +
+        '<div class="cell"><b>' + repo.periods + '</b><span>上榜期数</span></div>' +
+      '</div>' +
+      (series.length >= 2
+        ? '<div style="font-size:11px;color:var(--dim);margin:10px 0 2px">排名走势（越高越好，共 ' + series.length + ' 期）</div>' +
+          spark(series)
+        : '') +
+      '<div class="hist" style="margin-top:12px">' + histRows + '</div>' +
+      '</div>' : '') +
+
+    (kv.length ? '<div class="sect"><div class="sect-h">仓库信息</div><dl class="kv">' +
+      kv.map(([a, b]) => '<dt>' + a + '</dt><dd>' + b + '</dd>').join('') + '</dl></div>' : '') +
+
+    '<div class="pactions">' +
+      '<button class="btn" id="shshare">分享</button>' +
+    '</div>';
+
+  const sb = $('#shshare');
+  if (sb) sb.onclick = async () => {
+    const url = 'https://github.com/' + name;
+    try {
+      if (navigator.share) await navigator.share({ title: name, url });
+      else { await navigator.clipboard.writeText(url); sb.textContent = '已复制'; }
+    } catch(e) {}
+  };
+
+  // 没有现成译文时自动翻译一次，避免停在「正在翻译…」假死
+  if (!descZh && st.zh && descEn && needTr) {
+    /* 拿不到译文时的回落：原文本来就是中文 / 被「纯专有名词」判据跳过 /
+       翻译通道熔断。三种情况下都不能让界面永远停在「正在翻译…」，
+       按钮也必须回到可点的「看中文」（旧实现直接 return，界面卡死且文案是反的）。 */
+    const fail = () => {
+      if (st.cur !== name) return;
+      const note = document.querySelector('.tr-note span');
+      const btn = $('#trtoggle');
+      if (note) note.textContent = '原文';
+      if (btn) btn.textContent = '看中文';
+    };
+    translateBatch([descEn]).then(map => {
+      if (st.cur !== name) return;      // 用户已离开
+      const got = map[descEn];
+      if (!got) { fail(); return; }
+      mergeTr(map);
+      saveTrCache();
+      descZh = got;
+      const el = $('#ddesc');
+      if (el) el.textContent = got;
+      const note = document.querySelector('.tr-note span');
+      if (note) note.textContent = '机器翻译';
+      const btn = $('#trtoggle');
+      if (btn) btn.textContent = '看原文';
+    }).catch(fail);
+  }
+
+  const tt = $('#trtoggle');
+  if (tt) tt.onclick = async () => {
+    const note = () => document.querySelector('.tr-note span');
+    if (descZh) {
+      descZh = '';
+      $('#ddesc').textContent = descEn;
+      tt.textContent = '看中文';
+      if (note()) note().textContent = '原文';
+      return;
+    }
+    /* 先查缓存：切回中文不该再发一次网络请求 */
+    const cached = (st.tr || {})[descEn];
+    if (cached && cached !== descEn) {
+      descZh = cached;
+      $('#ddesc').textContent = cached;
+      tt.textContent = '看原文';
+      if (note()) note().textContent = '机器翻译';
+      return;
+    }
+    tt.textContent = '翻译中…';
+    const m = await translateBatch([descEn]);
+    if (st.cur !== name) return;              // 用户已切到别的仓库
+    descZh = m[descEn] || '';
+    mergeTr(m);
+    if (descZh) saveTrCache();
+    $('#ddesc').textContent = descZh || descEn;
+    tt.textContent = descZh ? '看原文' : '翻译失败';
+    if (note()) note().textContent = descZh ? '机器翻译' : '原文';
+  };
+}
+
+/* ---------- 控件 ---------- */
+let langsToken = 0;
+async function loadLangs(){
+  const token = ++langsToken;
+  const prevLang = st.lang;
+  try {
+    const d = await api('api/langs', { tf: st.tf });
+    if (token !== langsToken) return;      // 期间又切了栏目，丢弃旧结果
+    st.langs = d.langs || [];
+    const sel = $('#lang');
+    // 切期次后若当前语言在该期次没有数据，退回「全部语言」，否则 select 会显示空白
+    let langReset = false;
+    if (st.lang && !st.langs.some(l => l.name === st.lang)) { st.lang = ''; langReset = true; }
+    sel.innerHTML = '<option value="">全部语言</option>' +
+      st.langs.map(l => '<option value="' + esc(l.name) + '">' + esc(l.name) +
+        ' (' + l.count + ')</option>').join('');
+    sel.value = st.lang || '';
+    /* 语言被自动回退后必须重拉列表，否则下拉框显示「全部语言」而列表还是空。
+       重拉前要作废进行中的翻页，否则旧语言的下一页会插进新列表。 */
+    if (langReset && st.lang !== prevLang) { resetPaging(); refresh(false); }
+  } catch(e) {
+    if (token === langsToken) st.langs = null;
+  }
+}
+
+/* 只负责重绘标签栏与下拉框，不绑定事件（可安全重复调用） */
+function buildControls(){
+  const visible = st.order.filter(id => !st.hidden.has(id));
+  $('#tabs').innerHTML = visible.map(id =>
+    '<button class="tab' + (st.tf === id ? ' on' : '') + '" data-tf="' + id + '">' +
+      esc(TAB_LABEL[id]) + '</button>').join('');
+  $('#sort').value = st.sort;
+  const hide = FILTERED.has(st.tf);
+  $('#rowSort').style.display = hide ? 'none' : '';
+  $('#rowPeriod').style.display = hide ? 'none' : '';
+  $('#rowStats').style.display = st.tf === 'stats' ? '' : 'none';
+}
+
+/* 事件只在这里绑一次（原来放在 buildControls 里，每切一次标签就多绑一组） */
+function bindControls(){
+  let pressTimer = null, pressed = false, downX = 0, downY = 0;
+
+  $('#tabs').addEventListener('pointerdown', ev => {
+    const b = ev.target.closest('.tab'); if (!b) return;
+    pressed = false;
+    downX = ev.clientX; downY = ev.clientY;
+    pressTimer = setTimeout(() => {
+      pressed = true;
+      pressTimer = null;
+      if (navigator.vibrate) navigator.vibrate(12);
+      openTabOrder();
+    }, 500);
+  });
+  /* 触屏长按必然伴随 1~3px 手指抖动：pointermove 一触发就取消，
+     实际手机上长按几乎不可能成功。只有明显移动（>8px = 滚动/滑动手势）才取消。 */
+  const cancelPress = ev => {
+    if (!pressTimer) return;
+    if (ev && ev.type === 'pointermove' &&
+        Math.hypot(ev.clientX - downX, ev.clientY - downY) <= 8) return;
+    clearTimeout(pressTimer);
+    pressTimer = null;
+  };
+  ['pointerup', 'pointercancel', 'pointermove'].forEach(t =>
+    $('#tabs').addEventListener(t, cancelPress));
+
+  $('#tabs').onclick = ev => {
+    if (pressed) { pressed = false; return; }   // 长按刚触发，别顺带切换
+    const b = ev.target.closest('.tab'); if (!b) return;
+    /* 在主题二级列表里点「主题」应回到全部主题，不能当成「已在该栏目」拦掉 */
+    if (b.dataset.tf === st.tf && !(b.dataset.tf === 'topics' && st.topicSlug)) return;         // 点当前标签不重复加载
+    st.tf = b.dataset.tf; st.period = null; st.q = ''; $('#q').value = ''; st.topicSlug = null;
+    st.pendingState = null;
+    /* 切栏目等于回到列表根，历史栈也必须回到「[根 A][守卫 G]」这个形状：
+       旧实现 replaceState(null) 只是把当前条目抹成空根，栈变成
+       [A][G][空根] → 第一次返回落到 G（静默无提示）、第二次才落到 A（提示），
+       用户要连按三次才退出。
+       正确做法分两种情形：
+         ① 当前在视图里（state.v 非空）：先把自己改写成「无状态根」再 back，
+            吃掉视图那一层，落回上一层的守卫 G → 栈恢复 [A][G]；
+         ② 当前已在根/守卫上：直接改写成守卫条目，保证 guard 标记不丢。 */
+    const cur = history.state || {};
+    if (cur.v) {
+      const depth = cur._d || 1;
+      try { history.replaceState({ v: null, _d: depth }, '', location.pathname + location.search); } catch(e) {}
+      history.back();
+    } else if (location.hash) {
+      const depth = cur._d || 1;
+      try {
+        history.replaceState({ v: null, _d: depth, guard: 1 },
+                             '', location.pathname + location.search);
+        onGuard = true;
+      } catch(e) {
+        try { history.replaceState(null, '', location.pathname + location.search); } catch(e2) {}
+      }
+    }
+    /* 现在渲染的是列表根，不是视图：不置 false 的话 popstate 会把这次返回
+       当成「从视图返回」，再补一条守卫，返回计数继续错乱。 */
+    curView = false;
+    hideExitHint();
+    resetPaging();
+    buildControls();
+    if (BOARD.has(st.tf)) loadLangs();
+    window.scrollTo(0, 0);
+    refresh(false);
+  };
+
+  $('#lang').onchange = ev => {
+    st.lang = ev.target.value; st.period = null;
+    resetPaging(); window.scrollTo(0, 0); refresh(false);
+  };
+  $('#sort').onchange = ev => {
+    st.sort = ev.target.value;
+    resetPaging(); window.scrollTo(0, 0); refresh(false);
+  };
+  $('#period').onchange = ev => {
+    const v = ev.target.value;
+    if (v === st.period) return;                // 滚动同步时不该触发重载
+    st.period = v;
+    resetPaging(); window.scrollTo(0, 0); refresh(false);
+  };
+
+  let timer;
+  $('#q').oninput = ev => {
+    clearTimeout(timer);
+    const v = ev.target.value.trim();
+    timer = setTimeout(() => {
+      const next = v.length >= 2 ? v : '';
+      /* 查询词没变就别重载：打一个字再删掉会白清屏重拉一次 */
+      if (next === st.q) return;
+      st.q = next;
+      resetPaging();
+      refresh(false);
+    }, 320);
+  };
+}
+
+function resetPaging(){
+  st.pages = null; st.periodsLeft = null; st.hasMore = false; st.loading = false;
+  st.autoLoads = 0; st.needManual = false;
+  st.pagingToken = (st.pagingToken || 0) + 1;   // 作废进行中的翻页
+  const l = $('#list'); if (l) l.dataset.rendered = '0';
+}
+
+function initStatsControls(){
+  const now = new Date();
+  const cy = now.getUTCFullYear();
+  const cm = now.getUTCMonth() + 1;
+  /* 统计接口 2023 年就有数据；写死 3 年会让更早的月份无从选择 */
+  const years = [cy, cy - 1, cy - 2, cy - 3];
+  $('#stYear').innerHTML = years.map(y =>
+    '<option value="' + y + '"' + (y === cy ? ' selected' : '') + '>' + y + ' 年</option>').join('');
+  const mons = Array.from({length: 12}, (_, i) => i + 1);
+  $('#stMonth').innerHTML = mons.map(m =>
+    '<option value="' + m + '"' + (m === cm ? ' selected' : '') + '>' + m + ' 月</option>').join('');
+  $('#stYear').onchange = ev => { st.statYear = +ev.target.value; refresh(false); };
+  $('#stMonth').onchange = ev => { st.statMonth = +ev.target.value; refresh(false); };
+  $('#stMetric').onchange = ev => { st.metric = ev.target.value; refresh(false); };
+}
+
+/* ---------- 热议全文（应用内阅读，不跳出去） ---------- */
+function renderMention(m){
+  st.cur = m.id;
+  document.body.classList.add('detail');
+  $('#page').classList.add('on');
+  document.title = '@' + (m.author || '') + ' · Trendshift';
+  $('#ptitle').textContent = '@' + (m.author || m.plat || '');
+  window.scrollTo(0, 0);
+
+  const when = (m.at || '').replace('T', ' ').slice(0, 16);
+  const body = m.text || '';
+  let zh = st.zh ? (st.tr || {})[body] : '';     // 必须是 let：异步译文到达后要回写
+  let showing = zh ? 'zh' : 'src';
+  let userToggled = false;                       // 用户手动切过的话，异步结果不抢视图
+
+  const paint = () => {
+    const shown = showing === 'zh' ? (zh || body) : body;
+    const p = $('#mtext');
+    if (p) p.textContent = shown;
+    const b = $('#mswitch');
+    if (b) b.textContent = showing === 'zh' ? '看原文' : '看中文';
+    const tag = $('#mtag');
+    if (tag) tag.textContent = showing === 'zh' ? '机器翻译' : '原文';
+  };
+
+  $('#pbody').innerHTML =
+    '<div class="mhead">' +
+      '<span class="chip">' + esc(m.plat || 'x') + '</span>' +
+      (m.repo ? '<span class="chip">' + esc(m.repo) + '</span>' : '') +
+      '<span class="chip" id="mtag">' + (zh ? '机器翻译' : '原文') + '</span>' +
+    '</div>' +
+    '<div class="mmeta">@' + esc(m.author || '') + ' · ' + esc(when) + ' UTC</div>' +
+    '<div class="mbody" id="mtext">' + esc(zh || body) + '</div>' +
+    '<div class="tr-note">' +
+      '<button id="mswitch">' + (zh ? '看原文' : '看中文') + '</button>' +
+    '</div>' +
+    '<div class="pactions">' +
+      (m.repo ? '<button class="btn" id="mrepo">看仓库</button>' : '') +
+      '<button class="btn" id="mcopy">复制链接</button>' +
+    '</div>' +
+    '<div class="hint" style="margin-top:12px">链接已复制后，可在浏览器里自行打开。'
+      + '应用内不再直接跳转 x.com，避免系统弹出「在应用中查看此帖子」。</div>';
+
+  $('#mswitch').onclick = () => {
+    userToggled = true;
+    showing = showing === 'zh' ? 'src' : 'zh';
+    paint();
+  };
+  const rb = $('#mrepo');
+  if (rb) rb.onclick = () => { setTimeout(() => go({ v: 'repo', name: m.repo }), 60); };
+  const cb = $('#mcopy');
+  if (cb) cb.onclick = async () => {
+    const link = m.link || ('https://x.com/' + (m.author || '') + '/status/' + (m.id || ''));
+    try {
+      await navigator.clipboard.writeText(link);
+      cb.textContent = '已复制';
+      setTimeout(() => { cb.textContent = '复制链接'; }, 1800);
+    } catch(e) {
+      cb.textContent = '复制失败';
+    }
+  };
+
+  // 没译文就先渲染原文，后台翻好再替换
+  if (!zh && st.zh && body) {
+    translateBatch([body]).then(map => {
+      const got = map[body];
+      if (!got) return;
+      mergeTr(map);
+      saveTrCache();
+      if (st.cur !== m.id) return;      // 用户已离开
+      zh = got;                          // ★ 回写闭包，否则「看原文」后再也切不回中文
+      /* 用户没手动切过才自动显示译文；已经切到「原文」的意图要保留。
+         （旧实现先写死「看中文/原文」再立刻覆盖成翻译态，属于互相打架的死代码。） */
+      if (!userToggled) showing = 'zh';
+      paint();
+    });
+  }
+}
+
+/* ---------- 栏目排序面板 ---------- */
+let orderDraft = null, hiddenDraft = null;
+
+function openTabOrder(){
+  orderDraft = st.order.slice();
+  hiddenDraft = new Set(st.hidden);
+  // 压一条历史，Android 手势返回才会先关面板而不是退出应用。
+  // 带上 _d：历史深度保持连续，「完成」才能安全 back 回上一条而不是退出应用。
+  const depth = ((history.state && history.state._d) || 0) + 1;
+  try { history.pushState({ v: 'order', _d: depth }, '', '#order'); } catch(e) {}
+  curView = true; onGuard = false;
+  openOrderView();
+}
+
+/* 只渲染界面，不碰历史栈。草稿在这里兜底初始化，
+   否则直达 /#order 或前进后退回来时 orderDraft 为 null 会白屏。 */
+function openOrderView(){
+  if (!Array.isArray(orderDraft)) orderDraft = st.order.slice();
+  if (!(hiddenDraft instanceof Set)) hiddenDraft = new Set(st.hidden);
+  document.body.classList.add('detail');
+  $('#page').classList.add('on');
+  $('#ptitle').textContent = '栏目排序';
+  window.scrollTo(0, 0);
+  renderOrderPanel();
+}
+
+function renderOrderPanel(){
+  const rows = orderDraft.map((id, i) => {
+    const off = hiddenDraft.has(id);
+    return '<div class="orow' + (off ? ' off' : '') + '">' +
+      '<div class="oname">' + esc(TAB_LABEL[id]) + '</div>' +
+      '<button class="oic" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+      '<button class="oic" data-down="' + i + '"' + (i === orderDraft.length - 1 ? ' disabled' : '') + '>↓</button>' +
+      '<button class="oic' + (off ? ' on' : '') + '" data-eye="' + id + '">' + (off ? '隐藏' : '显示') + '</button>' +
+    '</div>';
+  }).join('');
+
+  $('#pbody').innerHTML =
+    '<div class="hint">常用栏目放前面。长按顶部标签也能回到这里。</div>' +
+    '<div class="olist">' + rows + '</div>' +
+    '<div class="pactions">' +
+      '<button class="btn" id="oReset">恢复默认</button>' +
+      '<button class="btn pri" id="oDone">完成</button>' +
+    '</div>';
+
+  const body = $('#pbody');
+  body.onclick = ev => {
+    const up = ev.target.closest('[data-up]');
+    const dn = ev.target.closest('[data-down]');
+    const eye = ev.target.closest('[data-eye]');
+    if (up) {
+      const i = +up.dataset.up;
+      [orderDraft[i - 1], orderDraft[i]] = [orderDraft[i], orderDraft[i - 1]];
+      renderOrderPanel();
+    } else if (dn) {
+      const i = +dn.dataset.down;
+      [orderDraft[i + 1], orderDraft[i]] = [orderDraft[i], orderDraft[i + 1]];
+      renderOrderPanel();
+    } else if (eye) {
+      const id = eye.dataset.eye;
+      if (hiddenDraft.has(id)) hiddenDraft.delete(id);
+      else if (hiddenDraft.size < orderDraft.length - 1) hiddenDraft.add(id);
+      renderOrderPanel();
+    } else if (ev.target.id === 'oReset') {
+      orderDraft = DEFAULT_ORDER.slice();
+      hiddenDraft = new Set();
+      renderOrderPanel();
+    } else if (ev.target.id === 'oDone') {
+      const prevTf = st.tf;
+      const prevOrder = st.order.join(',');
+      st.order = orderDraft.slice();
+      st.hidden = new Set(hiddenDraft);
+      if (st.hidden.has(st.tf)) st.tf = st.order.find(id => !st.hidden.has(id)) || 'weekly';
+      saveTabPrefs();
+      buildControls();
+
+      const tfChanged = st.tf !== prevTf;
+      const orderChanged = st.order.join(',') !== prevOrder;
+
+      /* 切/隐藏栏目等于回到列表根：残留的二级页状态（主题 slug、选定期次、
+         搜索词）必须一起清掉。否则 st.period 还是旧栏目的期次键
+         （如 weekly 的 2026-W48 传给 daily），Worker 查不到 → 空列表。 */
+      if (tfChanged) {
+        st.topicSlug = null;
+        st.period = null;
+        st.q = '';
+        const qe = $('#q'); if (qe) qe.value = '';
+        resetPaging();
+        loadLangs();          // 从 topics/热搜切回榜单时语言下拉需要重建
+      }
+
+      /* 退出面板。两种路径：
+         ① 栈里有上一条（_d > 1）→ 先把当前条改写成「无状态」再 back
+         ② 冷启动直达 #order（_d 未定义）→ back 会退出应用，直接关面板
+         「上一条指向被隐藏栏目」的降级由 renderState() 统一处理，
+         这里不再猜上一条是什么（旧实现改成 {v:null} 再 back，结果被 popstate
+         带回刚隐藏的主题页）。 */
+      const isOrderState = history.state && history.state.v === 'order';
+      const depth = (history.state && history.state._d) || 0;
+      if (isOrderState && depth > 1) {
+        try { history.replaceState({ v: null }, '', location.pathname); } catch(e) {}
+        history.back();
+      } else if (isOrderState) {
+        // 栈底：不能 back，原地换成列表视图
+        try { history.replaceState({ v: null }, '', location.pathname); } catch(e) {}
+        closeDetail();
+      } else {
+        closeDetail();
+      }
+
+      // 只有栏目被隐藏/切换才需要重新拉数据，单纯调顺序不必清空分页
+      if (tfChanged) refresh(false);
+      else if (orderChanged) render();
+    }
+  };
+}
+
+function buildPeriods(list, cur){
+  const sel = $('#period');
+  if (!list || !list.length) { sel.innerHTML = '<option>—</option>'; return; }
+  sel.innerHTML = list.map(p => '<option value="' + p + '"' + (p === cur ? ' selected' : '') + '>' + p + '</option>').join('');
+}
+
+/* ---------- 统一路由：repo / mention / topic 三类跳转都压历史栈 ---------- */
+/* 返回行为因此完全一致：手势返回或左上返回键，都是退回上一个视图，不会退出应用。 */
+
+function closeDetail(){
+  $('#page').classList.remove('on');
+  document.body.classList.remove('detail');
+  st.cur = null;
+  document.title = 'Trendshift';
+  const pb = $('#pbody');
+  if (pb) pb.onclick = null;    // 排序面板绑的委托事件不该跨视图残留
+  window.scrollTo(0, st.listScroll || 0);
+}
+
+/* 热议对象缓存：popstate 时靠 id 找回原对象（列表数据可能已换） */
+function rememberMention(m){
+  st.mcache = st.mcache || new Map();
+  st.mcache.set(String(m.id), m);
+}
+function findMention(id){
+  if (st.mcache && st.mcache.has(String(id))) return st.mcache.get(String(id));
+  const list = (st.data && st.data.mentions) ? st.data.mentions.items : [];
+  return list.find(x => String(x.id) === String(id)) || null;
+}
+
+/* 渲染某个状态对应的视图（不碰历史栈） */
+function renderState(state){
+  if (!state || !state.v) {
+    /* 回到列表根时清掉 URL 残留的 #repo/#topic：否则刷新会重新进详情页。
+       replaceState 必须保留 guard/_d，否则守卫标记会被抹掉、返回判断失准。 */
+    if (location.hash) {
+      try {
+        history.replaceState(Object.assign({}, history.state || {}, { v: null }),
+                             '', location.pathname + location.search);
+      } catch(e) {}
+    }
+    closeDetail();
+    /* 冷启动直接进详情/主题时，列表数据还没拉过：回到根要补一次 */
+    if (!st.data && !st.pages) refresh(false);
+    // 从主题二级列表返回时，要把主题清单恢复出来（列表本身被二级内容替换过）
+    if (st.tf === 'topics' && st.topicSlug) {
+      st.topicSlug = null;
+      refresh(false);
+    }
+    return;
+  }
+  if (state.v === 'repo') { renderRepo(state.name); return; }
+  if (state.v === 'order') { openOrderView(); return; }
+  if (state.v === 'mention') {
+    const m = findMention(state.id);
+    if (m) renderMention(m); else closeDetail();
+    return;
+  }
+  if (state.v === 'topic') {
+    /* 该栏目可能已在排序面板里被隐藏：不能再进二级页，
+       否则「完成」的 back 会把用户带回刚隐藏的栏目。
+       同时把 URL 里的 #topic=... 清掉，避免刷新后再次落到隐藏栏目。
+       ★ 降级后渲染的是列表根，所以必须同时 ①curView=false ②把当前条目
+       改写成守卫（保留 _d），否则 popstate 会把下一次返回当成「从视图返回」，
+       静默补一条守卫，用户要连按三次才退出。 */
+    if (st.hidden && st.hidden.has('topics')) {
+      const depth = (history.state && history.state._d) || 1;
+      if (depth > 1) {
+        /* 正常情况：这条 topic 记录压在守卫之上，back 一层就回到 [A][G]。
+           同时把本条改写成无状态根，避免 back 过程中被当成视图重复渲染。 */
+        try { history.replaceState({ v: null, _d: depth - 1 }, '', location.pathname + location.search); } catch(e) {}
+        curView = false;
+        hideExitHint();
+        history.back();
+        return;
+      }
+      /* 冷启动直达 #topic（栈底就是这条）：不能 back，原地改写成守卫。 */
+      try {
+        history.replaceState({ v: null, _d: 1, guard: 1 },
+                             '', location.pathname + location.search);
+        onGuard = true;
+      } catch(e) {
+        try { history.replaceState({ v: null, _d: 1 }, '', location.pathname + location.search); } catch(e2) {}
+      }
+      curView = false;
+      hideExitHint();
+      renderState(null);
+      return;
+    }
+    const already = st.tf === 'topics' && st.topicSlug === state.slug &&
+      st.data && st.data.topic && st.data.topic.slug === state.slug;
+    closeDetail();
+    st.topicSlug = state.slug;
+    st.tf = 'topics';
+    buildControls();
+    /* 数据已经是这个主题了就别清空重拉：清空会让页面高度塌缩，
+       浏览器把刚恢复的滚动位置强制归零 */
+    if (!already) refresh(false);
+    return;
+  }
+  closeDetail();
+}
+
+function hashOf(state){
+  if (!state || !state.v) return location.pathname + location.search;
+  if (state.v === 'repo') return '#repo=' + encodeURIComponent(state.name);
+  if (state.v === 'mention') return '#mention=' + encodeURIComponent(state.id);
+  if (state.v === 'topic') return '#topic=' + encodeURIComponent(state.slug);
+  if (state.v === 'order') return '#order';
+  return location.pathname + location.search;
+}
+
+/* 所有跳转的唯一入口：先压历史，再渲染 */
+function go(state){
+  // 只在列表页记录滚动位置；从详情页里跳（如热议→看仓库）不能覆盖
+  if (!document.body.classList.contains('detail')) st.listScroll = window.scrollY || 0;
+  /* _d = 本应用实际压过的历史深度。不能用 history.length 判断「有没有上一页」：
+     它把进站前的页面（Telegram / Google）也计入，从外链冷启动时 length ≥ 2，
+     返回键会直接离开应用而不是回到列表。 */
+  const depth = ((history.state && history.state._d) || 1) + 1;
+  const next = Object.assign({}, state, { _d: depth });
+  try { history.pushState(next, '', hashOf(next)); } catch(e) {}
+  curView = true; onGuard = false;
+  hideExitHint();
+  renderState(next);
+}
+
+/* 列表点击分发 */
+$('#list').addEventListener('click', ev => {
+  const tg = ev.target.closest('.tag');
+  if (tg) { go({ v: 'topic', slug: tg.dataset.slug }); return; }
+  if (ev.target.closest('a')) return;             // 真外链照常跳
+  const c = ev.target.closest('.card'); if (!c) return;
+
+  if (c.dataset.mention) {                        // 热议：应用内读全文
+    const m = findMention(c.dataset.mention);
+    if (m) { rememberMention(m); go({ v: 'mention', id: String(m.id) }); }
+    return;
+  }
+  const name = c.dataset.name;
+  if (name) go({ v: 'repo', name });
+});
+
+/* 返回键：一律交给浏览器，统一走 popstate */
+$('#back').onclick = () => {
+  const s = history.state || {};
+  if (s.v && ((s._d) || 0) > 1) history.back();
+  else { renderState(null); showExitHint(); }
+};
+
+/* ---------- 「再按一次返回退出」 ----------
+   WebView 里的手势返回等价于 canGoBack() ? goBack() : finish()。
+   页面拦不住 finish()，唯一能控制的是「栈里还有没有上一层」：
+
+     空闲： [根 A] [守卫 G] ← 当前
+     第 1 次返回 → 落到 A（页面还在），弹「再按一次返回退出」
+     第 2 次返回 → 栈里已无更早记录，宿主直接结束页面 = 退出
+
+   ★ 补守卫只能由「提示显示满 2 秒」这一个计时器触发：
+     · 2 秒内连按两下 → 栈里已无更早记录，宿主结束页面 = 退出（这就是要的效果）
+     · 隔久了再按 → 守卫已被计时器垫回，只弹提示，不会一按即退
+   ★ 绝不在 popstate 里同步补、也不在滚动/点按时补：
+     那样用户按几次都只看到提示，永远退不出去（已实测踩过）。
+   ★ 不能只靠 beforeunload：WebView 的手势返回不保证触发它。 */
+let onGuard = false;     // 栈顶是本应用垫的守卫记录
+let curView = false;     // 当前渲染的是某个视图（详情/主题/热议/排序）
+const EXIT_WINDOW = 2000;
+
+function hideExitHint(){
+  clearTimeout(hideExitHint._t);
+  const el = $('#exitHint');
+  if (el) el.classList.remove('on');
+}
+
+function showExitHint(){
+  const el = $('#exitHint');
+  if (!el) return;
+  el.classList.add('on');
+  clearTimeout(hideExitHint._t);
+  hideExitHint._t = setTimeout(() => {
+    if (el) el.classList.remove('on');
+    /* 提示过期后把守卫垫回去：否则隔几秒再按一次就「一按即退」，
+       「两次返回」只在 2 秒窗口内成立，等于没做。
+       垫回去之后每次返回都先落到根 A、只弹提示，真要退出必须连按两下。 */
+    if (!onGuard && !curView) pushGuard();
+  }, EXIT_WINDOW);
+}
+
+/* 垫一条守卫记录，让列表根上方永远多一层：
+     [根 A] [守卫 G] ← 当前
+   Android 手势返回在 WebView 里等价于 canGoBack() ? goBack() : finish()，
+   页面自己拦不住 finish()，只能靠「栈里有没有上一层」来控制。
+   所以：G 在 → 第一次手势落到 A（页面还在）；A 上不再垫 → 第二次手势宿主直接结束页面。
+   ★ 落到 A 之后绝对不能再 pushGuard，否则永远退不出去。 */
+function pushGuard(){
+  if (onGuard) return;
+  const depth = (history.state && history.state._d) || 1;
+  try {
+    history.pushState({ v: null, _d: depth, guard: 1 },
+                      '', location.pathname + location.search + location.hash);
+    onGuard = true;
+  } catch(e) {}
+}
+
+window.addEventListener('popstate', () => {
+  const s = history.state || {};
+  const wasView = curView;
+  curView = !!s.v;
+  if (s.v) { onGuard = false; hideExitHint(); renderState(s); return; }   // 进入某个视图
+  renderState(null);
+  if (s.guard) { onGuard = true; hideExitHint(); return; }                 // 从视图返回，静默
+  /* 落到根 A：守卫刚被吃掉，这一次只提示。
+     再按一次时 canGoBack() 已是 false，WebView 会结束页面 = 退出。 */
+  onGuard = false;
+  if (wasView) { pushGuard(); return; }                                    // 视图直接落回根：补守卫
+  showExitHint();
+});
+
+/* 冷启动带 hash 直达；replaceState 让返回键直接退出而不是回到同一视图。
+   返回目标视图类型（'repo'|'topic'|'order'|'mention'）或 null：
+   topic 页会自己拉数据；repo/order/mention 是覆盖层，背后的列表仍要加载。 */
+function openFromHash(){
+  const h = location.hash || '';
+  let state = null;
+  let m;
+  if ((m = /^#repo=(.+)$/.exec(h))) state = { v: 'repo', name: decodeURIComponent(m[1]) };
+  else if ((m = /^#mention=(.+)$/.exec(h))) state = { v: 'mention', id: decodeURIComponent(m[1]) };
+  else if ((m = /^#topic=(.+)$/.exec(h))) state = { v: 'topic', slug: decodeURIComponent(m[1]) };
+  else if (h === '#order') state = { v: 'order' };
+  if (!state) return null;
+  /* 冷启动带 hash 时，先把历史改造成 [列表根] [守卫] 再压目标视图：
+     否则详情页下面直接是站外页面，一次手势返回就退出应用。
+     这样返回顺序是「详情 → 列表 → 提示 → 退出」，与其他入口一致。 */
+  try { history.replaceState({ v: null, _d: 1 }, '', location.pathname + location.search); }
+  catch(e) {}
+  onGuard = false;
+  pushGuard();                       // [A] → [A][G]
+  const view = Object.assign({}, state, { _d: 3 });
+  try { history.pushState(view, '', h); } catch(e) {}
+  onGuard = false;                   // 视图压在守卫之上
+  if (state.v === 'mention') {
+    // 冷启动时热议数据还没拉回来，等第一轮 refresh 完成再渲染
+    st.pendingState = view;
+    return state.v;                  // mention 需要 refresh 才有数据
+  }
+  curView = true;
+  renderState(view);
+  return state.v;
+}
+
+loadTabPrefs();
+loadTrCache();
+buildControls();
+bindControls();
+initStatsControls();
+/* 译表与列表并行：首屏立刻出骨架屏/英文，tr.json 到位后 applyTranslations()
+   原地替换文本节点。弱网下不再为了一份 390 KB 的译表把整页卡住。
+   （原来 loadTrTable().finally(...) 串行，正常网络也白等一个完整 RTT。） */
+loadTrTable();
+loadLangs();
+/* 带 hash 冷启动：topic 页会自己拉数据，跳过默认 weekly 请求；
+   repo/order/mention 是覆盖层，背后的列表必须照常加载（否则返回时是空白页）。 */
+const bootView = openFromHash();
+if (bootView !== 'topic') refresh(false);
+/* 落在列表根：立刻垫守卫（第一次返回只提示）。
+   落在详情/主题：openFromHash 已建好 [根][守卫][视图]，返回先回到守卫。 */
+if (!bootView) { curView = false; pushGuard(); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
