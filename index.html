@@ -72,7 +72,7 @@ select,input{font:inherit;font-size:13px;color:var(--fg);background:var(--card);
   border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-width:0}
 select{max-width:48%}
 input{flex:1}
-main{padding:12px 14px 40px}
+main{padding:12px 14px 40px;touch-action:pan-y}
 .card{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);
   border-radius:14px;padding:12px;margin-bottom:8px}
 .card:active{background:var(--card2)}
@@ -161,13 +161,12 @@ footer a{color:var(--acc)}
 #exitHint.on{opacity:1;transform:translate(-50%,0);display:block}
 .olist{display:flex;flex-direction:column;gap:7px}
 .orow{display:flex;align-items:center;gap:7px;background:var(--card);
-  border:1px solid var(--line);border-radius:11px;padding:9px 10px}
+  border:1px solid var(--line);border-radius:11px;padding:9px 10px;touch-action:pan-y}
+.orow.dragging{opacity:.72;border-color:var(--acc);background:var(--card2);box-shadow:0 8px 24px rgba(0,0,0,.28)}
 .orow.off{opacity:.42}
-.oname{flex:1;font-size:14px;font-weight:600}
-.oic{width:38px;height:32px;border-radius:8px;border:1px solid var(--line);
+.oname{flex:1;font-size:14px;font-weight:600;pointer-events:none}
+.oic{min-width:54px;height:36px;border-radius:8px;border:1px solid var(--line);
   background:var(--card2);font-size:12px;color:var(--fg);display:grid;place-items:center}
-.oic[disabled]{opacity:.3}
-.oic.on{color:var(--dim);border-style:dashed}
 
 /* 详情页：与列表互斥显示的普通文档流，不用 fixed 覆盖层
    （fixed + 合成层在部分 Android WebView 上整层不绘制） */
@@ -377,6 +376,25 @@ function defaultTab(order, hidden){
    只是调换后面的顺序 → 不跳（纯整理，不该把人拽走） */
 function shouldJumpToDefault(prevDefault, newDefault, curTf, hidden){
   return newDefault !== prevDefault || hidden.has(curTf);
+}
+
+/* 左右手势只在当前可见顺序内跨一个栏目；到边界就不循环，避免误跳。 */
+function adjacentTab(order, hidden, current, delta){
+  const direction = Math.sign(delta);
+  if (!direction) return null;
+  const visible = order.filter(id => !hidden.has(id));
+  const at = visible.indexOf(current);
+  const next = at + direction;
+  return at >= 0 && next >= 0 && next < visible.length ? visible[next] : null;
+}
+
+/* 排序纯函数也供测试直接抽取，避免测试复刻生产算法。 */
+function moveTabOrder(order, from, to){
+  const next = order.slice();
+  if (from < 0 || from >= next.length || to < 0 || to >= next.length || from === to) return next;
+  const item = next.splice(from, 1)[0];
+  next.splice(to, 0, item);
+  return next;
 }
 
 function loadTabPrefs(){
@@ -1894,6 +1912,38 @@ function buildControls(){
   $('#rowStats').style.display = st.tf === 'stats' ? '' : 'none';
 }
 
+/* 所有栏目入口（标签点击 / 列表横滑）走同一切换路径，状态清理与历史栈不分叉。 */
+function switchTab(nextTf){
+  if (!nextTf || !st.order.includes(nextTf) || st.hidden.has(nextTf)) return;
+  /* 在主题二级列表里切回「主题」应回到全部主题。 */
+  if (nextTf === st.tf && !(nextTf === 'topics' && st.topicSlug)) return;
+  st.tf = nextTf; st.period = null; st.q = ''; $('#q').value = ''; st.topicSlug = null;
+  st.pendingState = null;
+  /* 切栏目等于回到列表根，保留 Android 返回栈的守卫语义。 */
+  const cur = history.state || {};
+  if (cur.v) {
+    const depth = cur._d || 1;
+    try { history.replaceState({ v: null, _d: depth }, '', location.pathname + location.search); } catch(e) {}
+    history.back();
+  } else if (location.hash) {
+    const depth = cur._d || 1;
+    try {
+      history.replaceState({ v: null, _d: depth, guard: 1 },
+                           '', location.pathname + location.search);
+      onGuard = true;
+    } catch(e) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch(e2) {}
+    }
+  }
+  curView = false;
+  hideExitHint();
+  resetPaging();
+  buildControls();
+  if (BOARD.has(st.tf)) loadLangs();
+  window.scrollTo(0, 0);
+  refresh(false);
+}
+
 /* 事件只在这里绑一次（原来放在 buildControls 里，每切一次标签就多绑一组） */
 function bindControls(){
   let pressTimer = null, pressed = false, downX = 0, downY = 0;
@@ -1926,43 +1976,35 @@ function bindControls(){
   $('#tabs').onclick = ev => {
     if (pressed) { pressed = false; return; }   // 长按刚触发，别顺带切换
     const b = ev.target.closest('.tab'); if (!b) return;
-    /* 在主题二级列表里点「主题」应回到全部主题，不能当成「已在该栏目」拦掉 */
-    if (b.dataset.tf === st.tf && !(b.dataset.tf === 'topics' && st.topicSlug)) return;         // 点当前标签不重复加载
-    st.tf = b.dataset.tf; st.period = null; st.q = ''; $('#q').value = ''; st.topicSlug = null;
-    st.pendingState = null;
-    /* 切栏目等于回到列表根，历史栈也必须回到「[根 A][守卫 G]」这个形状：
-       旧实现 replaceState(null) 只是把当前条目抹成空根，栈变成
-       [A][G][空根] → 第一次返回落到 G（静默无提示）、第二次才落到 A（提示），
-       用户要连按三次才退出。
-       正确做法分两种情形：
-         ① 当前在视图里（state.v 非空）：先把自己改写成「无状态根」再 back，
-            吃掉视图那一层，落回上一层的守卫 G → 栈恢复 [A][G]；
-         ② 当前已在根/守卫上：直接改写成守卫条目，保证 guard 标记不丢。 */
-    const cur = history.state || {};
-    if (cur.v) {
-      const depth = cur._d || 1;
-      try { history.replaceState({ v: null, _d: depth }, '', location.pathname + location.search); } catch(e) {}
-      history.back();
-    } else if (location.hash) {
-      const depth = cur._d || 1;
-      try {
-        history.replaceState({ v: null, _d: depth, guard: 1 },
-                             '', location.pathname + location.search);
-        onGuard = true;
-      } catch(e) {
-        try { history.replaceState(null, '', location.pathname + location.search); } catch(e2) {}
-      }
-    }
-    /* 现在渲染的是列表根，不是视图：不置 false 的话 popstate 会把这次返回
-       当成「从视图返回」，再补一条守卫，返回计数继续错乱。 */
-    curView = false;
-    hideExitHint();
-    resetPaging();
-    buildControls();
-    if (BOARD.has(st.tf)) loadLangs();
-    window.scrollTo(0, 0);
-    refresh(false);
+    switchTab(b.dataset.tf);
   };
+
+  /* 列表横向轻扫切栏目。忽略卡片链接/表单/详情视图，并要求横移明显大于纵移。 */
+  let swipeStart = null;
+  $('#list').addEventListener('pointerdown', ev => {
+    if (ev.pointerType === 'mouse' || document.body.classList.contains('detail')) return;
+    if (ev.target.closest('a,button,input,select,textarea,[contenteditable="true"]')) return;
+    swipeStart = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
+  }, { passive: true });
+  let suppressSwipeClick = false;
+  $('#list').addEventListener('click', ev => {
+    if (!suppressSwipeClick) return;
+    suppressSwipeClick = false;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  }, true);
+  $('#list').addEventListener('pointerup', ev => {
+    if (!swipeStart || swipeStart.id !== ev.pointerId) return;
+    const dx = ev.clientX - swipeStart.x;
+    const dy = ev.clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.abs(dx) < 72 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+    suppressSwipeClick = true;
+    setTimeout(() => { suppressSwipeClick = false; }, 0);
+    const next = adjacentTab(st.order, st.hidden, st.tf, dx < 0 ? 1 : -1);
+    if (next) switchTab(next);
+  }, { passive: true });
+  ['pointercancel','pointerleave'].forEach(t => $('#list').addEventListener(t, () => { swipeStart = null; }));
 
   $('#lang').onchange = ev => {
     st.lang = ev.target.value; st.period = null;
@@ -2100,6 +2142,7 @@ function renderMention(m){
 
 /* ---------- 栏目排序面板 ---------- */
 let orderDraft = null, hiddenDraft = null;
+let orderDrag = null;
 
 /* ---------- 过滤器面板 ----------
    复用「栏目排序」那套视图/历史栈机制（v:'filters'），
@@ -2233,42 +2276,85 @@ function renderOrderPanel(){
   const firstVisible = orderDraft.find(id => !hiddenDraft.has(id));
   const rows = orderDraft.map((id, i) => {
     const off = hiddenDraft.has(id);
-    /* 第一行直接标出「打开就是这里」——否则用户改完顺序不知道默认入口变了。
-       这不是新开关：排序第一 = 默认入口，两者本来就是同一件事。 */
     const isDefault = !off && id === firstVisible;
-    return '<div class="orow' + (off ? ' off' : '') + (isDefault ? ' def' : '') + '">' +
+    return '<div class="orow' + (off ? ' off' : '') + (isDefault ? ' def' : '') + '" data-order-id="' + id + '" ' +
+      'role="listitem" aria-label="' + esc(TAB_LABEL[id]) + '，按住可拖动排序">' +
       '<div class="oname">' + esc(TAB_LABEL[id]) +
         (isDefault ? '<span class="odef">打开默认</span>' : '') + '</div>' +
-      '<button class="oic" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-      '<button class="oic" data-down="' + i + '"' + (i === orderDraft.length - 1 ? ' disabled' : '') + '>↓</button>' +
-      '<button class="oic' + (off ? ' on' : '') + '" data-eye="' + id + '">' + (off ? '隐藏' : '显示') + '</button>' +
+      '<button class="oic" data-eye="' + id + '" aria-label="' + (off ? '显示' : '隐藏') + esc(TAB_LABEL[id]) + '">' + (off ? '显示' : '隐藏') + '</button>' +
     '</div>';
   }).join('');
 
   $('#pbody').innerHTML =
-    '<div class="hint">常用的放前面。' +
-      '<b style="color:var(--acc)">排第一的那个就是打开应用时默认进入的栏目</b>——' +
-      '想默认进雷达，把它移到第一位即可。长按顶部标签也能回到这里。</div>' +
-    '<div class="olist">' + rows + '</div>' +
+      '<div class="hint">按住栏目并上下拖动调整顺序。' +
+      '<b style="color:var(--acc)">排第一的可见栏目就是打开应用时默认进入的栏目</b>；' +
+      '右侧可隐藏不需要的栏目，至少保留一个。长按顶部标签可打开本面板。</div>' +
+    '<div class="olist" role="list">' + rows + '</div>' +
     '<div class="pactions">' +
       '<button class="btn" id="oReset">恢复默认</button>' +
       '<button class="btn pri" id="oDone">完成</button>' +
     '</div>';
 
   const body = $('#pbody');
+  let pressTimer = null;
+  body.onpointerdown = ev => {
+    const row = ev.target.closest('.orow');
+    if (!row || ev.target.closest('[data-eye]') || ev.button > 0) return;
+    clearTimeout(pressTimer);
+    orderDrag = null;
+    const pointerId = ev.pointerId, id = row.dataset.orderId;
+    const startX = ev.clientX, startY = ev.clientY;
+    const startRow = row;
+    pressTimer = setTimeout(() => {
+      orderDrag = { id, pointerId, moved: false };
+      startRow.classList.add('dragging');
+      try { startRow.setPointerCapture(pointerId); } catch(e) {}
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, 320);
+    row.dataset.pressX = String(startX);
+    row.dataset.pressY = String(startY);
+  };
+  body.onpointermove = ev => {
+    if (pressTimer && !orderDrag) {
+      const row = body.querySelector('.orow[data-press-x]');
+      if (row && Math.hypot(ev.clientX - +row.dataset.pressX, ev.clientY - +row.dataset.pressY) > 10) {
+        clearTimeout(pressTimer); pressTimer = null;
+        delete row.dataset.pressX; delete row.dataset.pressY;
+      }
+    }
+    if (!orderDrag || orderDrag.pointerId !== ev.pointerId) return;
+    const target = document.elementFromPoint(ev.clientX, ev.clientY);
+    const over = target && target.closest('.orow');
+    const moving = body.querySelector('[data-order-id="' + orderDrag.id + '"]');
+    if (!over || !moving || !body.contains(over) || over === moving) return;
+    const rect = over.getBoundingClientRect();
+    const list = body.querySelector('.olist');
+    const from = orderDraft.indexOf(orderDrag.id);
+    const overIndex = orderDraft.indexOf(over.dataset.orderId);
+    const before = ev.clientY < rect.top + rect.height / 2;
+    const to = before ? overIndex : overIndex + 1;
+    if (from < 0 || to < 0 || to > orderDraft.length || from === to || (from + 1 === to && !before)) return;
+    const item = orderDraft.splice(from, 1)[0];
+    orderDraft.splice(to > from ? to - 1 : to, 0, item);
+    orderDrag.moved = true;
+    orderDraft.forEach(id => list.appendChild(body.querySelector('[data-order-id="' + id + '"]')));
+  };
+  const endOrderDrag = ev => {
+    clearTimeout(pressTimer); pressTimer = null;
+    body.querySelectorAll('.orow[data-press-x]').forEach(row => {
+      delete row.dataset.pressX; delete row.dataset.pressY;
+    });
+    if (!orderDrag || (ev && orderDrag.pointerId !== ev.pointerId)) return;
+    const list = body.querySelector('.olist');
+    if (list) orderDraft = [...list.querySelectorAll('.orow')].map(el => el.dataset.orderId);
+    orderDrag = null;
+    renderOrderPanel();
+  };
+  body.onpointerup = endOrderDrag;
+  body.onpointercancel = endOrderDrag;
   body.onclick = ev => {
-    const up = ev.target.closest('[data-up]');
-    const dn = ev.target.closest('[data-down]');
     const eye = ev.target.closest('[data-eye]');
-    if (up) {
-      const i = +up.dataset.up;
-      [orderDraft[i - 1], orderDraft[i]] = [orderDraft[i], orderDraft[i - 1]];
-      renderOrderPanel();
-    } else if (dn) {
-      const i = +dn.dataset.down;
-      [orderDraft[i + 1], orderDraft[i]] = [orderDraft[i], orderDraft[i + 1]];
-      renderOrderPanel();
-    } else if (eye) {
+    if (eye) {
       const id = eye.dataset.eye;
       if (hiddenDraft.has(id)) hiddenDraft.delete(id);
       else if (hiddenDraft.size < orderDraft.length - 1) hiddenDraft.add(id);
