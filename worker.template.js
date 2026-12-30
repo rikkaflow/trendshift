@@ -45,6 +45,7 @@ async function cached(key, ttl, producer, ctx) {
    inflight 去重：冷启动并发请求不会同时下载并解析两遍 1.9MB JSON。 */
 const memData = new Map();     // tf -> { t, rows, g, periods, langs }
 const inflight = new Map();    // tf -> Promise
+let radarSnapshot = null;      // 只保留默认画像的前 120 条，四榜任意一份更新即失效
 /* 非榜单数据的实例内缓存。workers.dev 上 caches.default 是 no-op，
    没有这层的话「热议/主题/热门/开发者/统计」每次都回源 trendshift.io。 */
 const memText = new Map();     // RSC / 接口 / 热议：key -> { t, text, ttl }
@@ -185,11 +186,13 @@ function langCatalog(rows) {
 }
 
 /* ---------- 上游：官方页面 RSC 载荷 ---------- */
-async function rscText(path, ctx, ttl = CACHE_TTL) {
-  const mk = 'rsc:' + path;
+async function rscText(path, ctx, ttl = CACHE_TTL, select = null) {
+  // 指定 select 的页面先提取并校验所需字段，缓存精简的 JSON 文本。
+  const kind = select ? 'rsc-json' : 'rsc';
+  const mk = kind + ':' + path;
   const mem = memGet(mk);
   if (mem) return mem;
-  const res = await cached('https://ts.internal/rsc/' + path, ttl, async () => {
+  const res = await cached('https://ts.internal/' + kind + '/' + path, ttl, async () => {
     const url = TS + '/' + path + (path.includes('?') ? '&' : '?') + '_rsc';
     const r = await fetch(url, {
       headers: { 'user-agent': UA, RSC: '1', accept: 'text/x-component' },
@@ -203,7 +206,7 @@ async function rscText(path, ctx, ttl = CACHE_TTL) {
     if (!body || !/^[0-9a-f]+:/m.test(body)) {
       throw new Error('rsc malformed ' + path + ' ' + (r.headers.get('content-type') || '?'));
     }
-    return body;
+    return select ? select(body) : body;
   }, ctx);
   const text = await res.text();
   memSet(mk, text, ttl);
@@ -298,34 +301,32 @@ function jsonHeaders(maxAge) {
   };
 }
 
-/* 热议：原站公开接口无 CORS，靠 Worker 代理 */
-async function mentions(ctx) {
-  const mem = memGet('mentions');
-  if (mem) return new Response(mem, { headers: jsonHeaders(300) });
-  const res = await cached('https://ts.internal/mentions', 300, async () => {
-    const r = await fetch(TS + '/api/social-mentions/latest', {
-      headers: { 'user-agent': UA, accept: 'application/json' },
-      cf: { cacheTtl: 300, cacheEverything: true },
+/* 原来的 /api/social-mentions/latest 已下线。Live mentions 页按仓库分组，
+   公共 RSC 的 initialData.data 中每个仓库有一条 latest_mention。 */
+function selectMentions(text) {
+  const hit = findOne(rscObjects(text), o => o.initialData && Array.isArray(o.initialData.data));
+  if (!hit) throw new Error('mentions data missing');
+  const rows = hit.initialData.data;
+  const items = [];
+  for (const row of rows) {
+    const x = row && row.latest_mention;
+    if (!x || x.id == null || !row.full_name) continue;
+    // Hacker News 等来源通常只提供标题，保留可读文本供列表、翻译和过滤器使用。
+    const title = unox(x.title);
+    const body = unox(x.content) || title;
+    if (!body) continue;
+    items.push({
+      id: x.id, plat: x.platform, repo: row.full_name,
+      title, text: body.slice(0, 2000),
+      author: unox(x.author_handle), link: x.link, at: x.posted_at,
     });
-    if (!r.ok) throw new Error('mentions ' + r.status);
-    /* 同 tsJson：200 也可能是 HTML 质询页，r.json() 抛错会让 /api/mentions 恒 502，
-       而「热议」是首页可见栏目。先按文本取再校验。 */
-    const body = await r.text();
-    let rows;
-    try { rows = JSON.parse(body); } catch (e) {
-      throw new Error('mentions 非 JSON（' + (r.headers.get('content-type') || '?') + '）');
-    }
-    if (!Array.isArray(rows)) throw new Error('mentions 不是数组');
-    return {
-      items: rows.map(x => ({
-        id: x.id, plat: x.platform, repo: x.repository_full_name,
-        title: x.title || '', text: (x.content || '').slice(0, 2000),
-        author: x.author_handle || '', link: x.link, at: x.posted_at,
-      })),
-    };
-  }, ctx);
-  const text = await res.text();
-  memSet('mentions', text, 300);
+  }
+  if (rows.length && !items.length) throw new Error('mentions format changed');
+  return { items };
+}
+
+async function mentions(ctx) {
+  const text = await rscText('live-mentions', ctx, 300, selectMentions);
   return new Response(text, { headers: jsonHeaders(300) });
 }
 
@@ -514,6 +515,20 @@ async function api(url, ctx, env, request) {
     const seed = (p.get('seed') || '').toLowerCase();   // 可选：以某个仓库为起点
     const n = Math.min(Math.max(+(p.get('n') || 40) || 40, 1), 120);
     const lang = (p.get('lang') || '').toLowerCase();
+    // 并发取四个独立数据源，后续仍按固定顺序合并，避免网络快慢影响同日排名。
+    const tfs = [...TFS];
+    const feeds = await Promise.allSettled(tfs.map(src =>
+      allData(src, ctx, { ttl: 300, scope: 'radar' })));
+    const now = Date.now();
+    const respond = ({ total, items, pool, asOf, sources, missing }) =>
+      json({ n: total, items: items.slice(0, n), pool, as_of: asOf,
+        sources, missing, generated_at: new Date(now).toISOString() }, 300);
+    // allData 到期后总会创建新的数据对象。随源缓存失效，避免额外叠加五分钟。
+    const standard = !seed && !lang && !p.has('langs') && !p.has('words') &&
+      feeds.every(feed => feed.status === 'fulfilled');
+    if (standard && radarSnapshot && feeds.every(feed => radarSnapshot.inputs.has(feed.value))) {
+      return respond(radarSnapshot.result);
+    }
 
     /* 兴趣画像。默认值来自本机 88 个 star 的真实统计（Kotlin 30%、
        proxy 系 ≈60 个命中、agent/llm 22 个），可在设置里改。 */
@@ -576,19 +591,19 @@ async function api(url, ctx, env, request) {
       } else if (tf === 'yearly' && /^\d{4}$/.test(text)) date = Date.UTC(+text, 0, 1);
       return Number.isFinite(date) ? date : 0;
     };
-    const now = Date.now();
     /* 新鲜度：以「该榜自己最新一期」为零点，30 天半衰期。
        抽成纯函数是为了让测试能从模板里原样切出来对拍（写死的期望值：30 天 = 0.5）。 */
     const freshnessOf = (ageDays) => Math.pow(0.5, Math.max(0, ageDays) / 30);
     const pool = new Map(), sources = {}, latest = {}, missing = [];
-    for (const src of ['daily', 'weekly', 'monthly', 'yearly']) {
-      let data;
-      try { data = await allData(src, ctx, { ttl: 300, scope: 'radar' }); } catch (e) { missing.push(src); continue; }
+    for (const [i, src] of tfs.entries()) {
+      if (feeds[i].status === 'rejected') { missing.push(src); continue; }
+      const data = feeds[i].value;
+      const dates = new Map(data.periods.map(key => [key, periodDate(src, key)]));
       sources[src] = data.periods[0] || '';
-      latest[src] = periodDate(src, sources[src]);
+      latest[src] = dates.get(sources[src]) || 0;
       for (const e of data.rows) {
         const k = e.full_name.toLowerCase();
-        const at = periodDate(src, e.period_key);
+        const at = dates.get(e.period_key);
         let cur = pool.get(k);
         if (!cur) {
           cur = {
@@ -637,9 +652,11 @@ async function api(url, ctx, env, request) {
     }
     out.sort((a, b) => b.score - a.score || b.last_seen.localeCompare(a.last_seen) || a.n.localeCompare(b.n));
     const latestAt = Math.max(0, ...Object.values(latest).filter(Number.isFinite));
-    return json({ n: out.length, items: out.slice(0, n), pool: pool.size,
-      as_of: latestAt ? new Date(latestAt).toISOString().slice(0, 10) : '',
-      sources, missing, generated_at: new Date(now).toISOString() }, 300);
+    const result = { total: out.length, items: out.slice(0, 120), pool: pool.size,
+      asOf: latestAt ? new Date(latestAt).toISOString().slice(0, 10) : '',
+      sources, missing };
+    if (standard) radarSnapshot = { inputs: new WeakSet(feeds.map(feed => feed.value)), result };
+    return respond(result);
   }
 
 

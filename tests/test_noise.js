@@ -38,7 +38,10 @@ const REASON_LABEL = ${/const REASON_LABEL = (\{[\s\S]*?\});/.exec(html)[1]};
 `;
 const body = extract(['normText', 'promoHit', 'filterMentions', 'filterBoard',
   'reasonsHtml', 'mentionsView', 'mentionCardHtml', 'whySummary']);
-const sandbox = { console, Date, JSON, Math, Array, String, Number, Object, RegExp };
+// 仓龄相对于采样日计算，避免夹具随真实时间推移全部超过 30 天。
+const sampleTime = Date.parse('2026-11-26T23:59:59Z');
+class SampleDate extends Date { static now(){ return sampleTime; } }
+const sandbox = { console, Date: SampleDate, JSON, Math, Array, String, Number, Object, RegExp };
 /* mentionCardHtml / reasonsHtml 依赖 esc() 和 T()：给出最小实现，
    只做转义与直通，足以验证结构（不验证翻译，那是别的测试的事）。 */
 const helpers = `
@@ -154,10 +157,15 @@ console.log('[5] 榜单过滤：阈值生效且可归零');
   check('挡掉的都是真的 <300 星',
     s300.drop.every(d => d.item.s < 300), JSON.stringify(s300.drop.map(d => [d.item.n, d.item.s]).slice(0, 3)));
 
+  const hn = { id: 1, plat: 'hackernews', title: 'Show HN: tiny tool', text: 'Show HN: tiny tool' };
+  check('Hacker News 短标题可读且无空署名', filterMentions([hn], base).keep.length === 1 &&
+    !mentionCardHtml(hn, null).includes('@'));
+  check('普通短帖仍按原规则过滤', filterMentions([{ ...hn, plat: 'x' }], base).drop.length === 1);
+
   const a30 = filterBoard(rows, null, Object.assign({}, base, { minAge: 30 }));
   check('minAge=30 会挡掉新建仓库', a30.drop.length > 0, 'drop=' + a30.drop.length);
   check('挡掉的仓龄都 <30 天',
-    a30.drop.every(d => (Date.now() - Date.parse(d.item.c)) / 864e5 < 30));
+    a30.drop.every(d => (sampleTime - Date.parse(d.item.c)) / 864e5 < 30));
 
   /* 已看过：上一期出现过的必须被挡 */
   const prev = {}; rows.slice(0, 10).forEach(e => { prev[e.n] = 1; });

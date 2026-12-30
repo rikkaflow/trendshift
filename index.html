@@ -4,103 +4,216 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Trendshift</title>
-<meta name="theme-color" content="#0b0d12">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1014">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="浏览 GitHub 趋势榜、项目雷达和开源社区热议，追踪仓库历次上榜表现。">
+<script>
+try {
+  if (localStorage.getItem('ts:theme') === 'light') {
+    document.documentElement.dataset.theme = 'light';
+    document.querySelector('[name="theme-color"]').content = '#f6f8fa';
+  }
+} catch (_) {}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{
-  --bg:#0b0d12; --card:#151922; --card2:#1b2029; --line:#242a35;
-  --fg:#e8ecf3; --dim:#8b93a3; --acc:#7c8cff; --good:#4ade80; --warn:#fbbf24;
-  /* 内容区最大宽度：手机上是 100%，平板/桌面收在可读宽度内 */
-  --sheet:min(1280px, 100%);
+  color-scheme:dark;
+  --bg:#0d1014;--card:#161a20;--card2:#1e242c;--line:#2a303a;--subline:#252b34;
+  --fg:#f2f5f9;--text:#c1c8d2;--dim:#99a4b3;--acc:#52e1b5;--on-acc:#062d24;
+  --soft:#16332e;--edge:#31594e;--warn:#f5c469;--good:var(--acc);--bad:#ff8d88;
+  --sheet:min(1280px, 100%);--gutter:clamp(16px,3vw,32px);
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f6f8fa;--card:#fff;--card2:#edf1f5;--line:#dce2e8;--subline:#e6ebf0;
+  --fg:#17222d;--text:#394959;--dim:#586979;--acc:#08765c;--on-acc:#fff;
+  --soft:#e1f7ef;--edge:#a2dbc9;--warn:#985d00;--bad:#b12a2a;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--fg);
-  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC",sans-serif}
+[hidden]{display:none!important}
+html{background:var(--bg);scroll-padding-top:120px}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;color:var(--fg);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Noto Sans CJK SC","Microsoft Yahei",sans-serif}
 a{color:inherit;text-decoration:none}
-header{position:sticky;top:0;z-index:20;background:#0b0d12;
-  border-bottom:1px solid var(--line);padding:10px 14px 8px}
-.top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.logo{font-weight:700;font-size:17px;letter-spacing:-.2px}
-.logo b{color:var(--acc)}
-/* 过滤器入口：这是减法，不是新栏目。徽标只在有东西被挡掉时显示数字。 */
-.fbtn{margin-left:auto;font-size:12px;color:var(--dim);border:1px solid var(--line);
-  background:var(--card);border-radius:999px;padding:5px 11px;white-space:nowrap}
-.fbtn b{color:var(--acc);font-variant-numeric:tabular-nums;margin-left:3px}
-/* 被过滤条目：压暗 + 划掉名字，但正文仍可读——用户要能判断「它是不是误杀」。 */
-.card.dim{opacity:.45}
-.card.dim .name{text-decoration:line-through}
-.noise-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  font-size:12px;color:var(--dim);background:var(--card);border:1px dashed var(--line);
-  border-radius:11px;padding:9px 12px;margin:4px 0 8px}
-.noise-bar .why{flex:1;min-width:0;color:#6f7686}
-.noise-bar button{color:var(--acc);font-size:12px;text-decoration:underline}
-.noise-reasons{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.noise-reasons .chip{color:#f87171;border-color:#3a2020;background:#241313}
-.odesc{font-size:11px;color:var(--dim);margin-top:3px;font-weight:400;line-height:1.4}
-/* 排序面板里「打开默认」那一行 */
-.orow.def{border-color:#2b3350;background:#141824}
-.odef{font-size:10px;color:var(--acc);border:1px solid #2b3350;background:#181d2b;
-  border-radius:5px;padding:1px 5px;margin-left:7px;vertical-align:1px}
-/* 雷达：三轴明细必须可见，否则就是黑盒推荐 */
-.radar-head{margin:2px 0 12px}
-.radar-t{font-size:15px;font-weight:700}
-.radar-n{font-size:12px;font-weight:400;color:var(--dim);margin-left:6px}
-.radar-sub{font-size:12px;color:var(--dim);line-height:1.55;margin-top:4px}
-.radar-why{color:var(--acc);border-color:#2b3350;background:#181d2b}
-.radar-axes{display:flex;gap:10px;margin-top:8px;font-size:11px;color:var(--dim);
-  font-variant-numeric:tabular-nums}
-.radar-axes .sc{margin-left:auto;color:var(--acc);font-weight:700}
-.rcard{border-left:2px solid #2b3350}
-.radar-focus{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
-.radar-focus .chip{cursor:pointer;padding:4px 10px;font-size:12px}
-.radar-focus .chip.on{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
-.rdesc{-webkit-line-clamp:2}
-.rcard .chips{margin-top:7px}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
-.tabs::-webkit-scrollbar{display:none}
-.tab{padding:6px 13px;border-radius:999px;border:1px solid var(--line);
-  background:var(--card);color:var(--dim);font-size:13px;white-space:nowrap;
-  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.tab.on{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
-.row2{display:flex;gap:6px;margin-bottom:6px}
-.row2:last-child{margin-bottom:0}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ico{display:inline-block;width:17px;height:17px;vertical-align:-.2em;flex:none}
+[data-icon]{display:flex}
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.mast,.controls,main,footer{margin:0 auto;width:100%;max-width:var(--sheet);
+  padding-left:max(var(--gutter),env(safe-area-inset-left));padding-right:max(var(--gutter),env(safe-area-inset-right))}
+.mast{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.logo,.tools,.tool,.tab,.focus,.shuffle,.search{display:flex;align-items:center}
+.logo{gap:7px;font-size:21px;font-weight:750;letter-spacing:-.65px;height:56px}
+.logo svg{color:var(--acc);width:29px}
+.tools{gap:5px}
+.tool{height:38px;min-width:38px;border-radius:9px;justify-content:center;gap:6px;
+  padding:0 9px;font-size:13px;color:var(--text)}
+#theme{padding:0}
+#theme svg{width:19px;height:19px}
+#fcount{color:var(--acc);font-weight:600}
+.tabs,.radar-focus{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.tabs::-webkit-scrollbar,.radar-focus::-webkit-scrollbar{display:none}
+.tabs{order:3;width:100%;display:flex;gap:23px}
+.tab{font-size:14px;white-space:nowrap;position:relative;min-height:42px;gap:5px;justify-content:center;
+  color:var(--dim);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;scroll-snap-align:start}
+.tab.on{color:var(--acc);font-weight:650}
+.tab.on:after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--acc);border-radius:2px 2px 0 0}
+.tab:focus-visible,.focus:focus-visible{outline-offset:-2px}
+.controls,.row2{display:flex;gap:8px}
+.controls{flex-wrap:wrap;row-gap:0}
+.row2{flex:1 1 280px;margin:8px 0 12px}
 select,input{font:inherit;font-size:13px;color:var(--fg);background:var(--card);
-  border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-width:0}
-select{max-width:48%}
-input{flex:1}
-main{padding:12px 14px 40px}
-.card{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);
-  border-radius:14px;padding:12px;margin-bottom:8px}
+  border:1px solid var(--line);border-radius:9px;padding:8px;min-width:0}
+select{flex:1;max-width:100%}
+select:disabled{opacity:.52}
+#period{flex:0 1 auto;min-width:110px}
+.search{position:relative;flex:1;min-width:0;color:var(--dim)}
+.search span{position:absolute;left:11px}
+.search input{width:100%;padding-left:34px}
+input::placeholder{color:var(--dim)}
+#offline{font-size:13px;text-align:center;padding:8px;color:var(--warn);background:var(--card)}
+#offline button{margin-left:14px;color:var(--acc)}
+@media(max-width:639px){
+  .controls{display:block}
+  .row2{margin:6px 0 8px}
+  #rowSort{margin-bottom:0}
+  .search input{font-size:16px;height:37px}
+  .search input::placeholder{font-size:13px}
+  .tabs{margin-right:calc(-1 * var(--gutter));padding-right:var(--gutter);width:calc(100% + var(--gutter))}
+}
+@media(min-width:1020px){
+  .mast{flex-wrap:nowrap;gap:24px}
+  .tabs{order:0;flex:1;justify-content:safe center;gap:clamp(17px,2vw,31px)}
+  .tab{min-height:68px;font-size:15px}
+  .tools{gap:8px}
+}
+@media(max-height:520px){
+  header{position:static}
+}
+main{padding-top:20px;padding-bottom:40px;flex:1 1 auto}
+main[data-section="mentions"],main[data-section="devs"],main[data-section="ghtrend"],
+main[data-section="stats"],main[data-section="topics"]{max-width:900px}
+
+/* 雷达图只作插图。文字和数值始终来自本轮数据。 */
+.radar-head{margin:0 0 14px}
+.radar-banner{display:flex;align-items:center;position:relative;isolation:isolate;min-height:112px;overflow:hidden}
+.radar-art{position:absolute;z-index:-1;color:var(--acc);right:0;width:52%;height:100%;
+  background:radial-gradient(ellipse at 60% 52%,color-mix(in srgb,var(--acc) 9%,transparent),transparent 70%);
+  mask-image:radial-gradient(ellipse closest-side at 55% 50%,#000 52%,transparent 120%)}
+.radar-art svg{width:100%;height:100%}
+.radar-title{display:flex;align-items:center;gap:9px}
+.radar-title h1{font-size:30px;margin:0;font-weight:720;letter-spacing:.02em}
+.radar-title button{color:var(--dim);width:32px;height:36px;display:grid;place-items:center;margin-left:-5px}
+.radar-sub,.method{font-size:13px;color:var(--dim);margin-top:6px}
+.radar-sub{display:flex;align-items:center;gap:9px;flex-wrap:wrap;row-gap:2px}
+.radar-sub b{color:var(--text);font-variant-numeric:tabular-nums;font-weight:500}
+.method{padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;line-height:1.75}
+.focus-row{display:flex;align-items:center;gap:14px;margin-top:13px}
+.radar-focus{display:flex;gap:8px;padding:1px 0}
+.focus,.shuffle{font-size:13px;white-space:nowrap;gap:7px;justify-content:center;
+  padding:0 14px;border-radius:10px;height:38px;scroll-snap-align:start;font-weight:500;
+  border:1px solid var(--line);color:var(--text);background:var(--card)}
+.focus.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:650}
+.shuffle{margin-left:auto;background:none;color:var(--dim);border:none;padding:0 4px}
+.shuffle:disabled{opacity:.4}
+.radar-focus.more-right{mask-image:linear-gradient(to left,transparent,#000 26px)}
+.radar-focus.more-left{mask-image:linear-gradient(to right,transparent,#000 26px)}
+.radar-focus.more-left.more-right{mask-image:linear-gradient(to right,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+@media(min-width:700px) and (max-width:830px){
+  .focus{padding:0 9px;gap:5px}
+  .radar-focus{gap:6px}
+}
+.card{display:flex;gap:12px;position:relative;background:var(--card);border:1px solid var(--line);
+  border-radius:15px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere}
 .card:active{background:var(--card2)}
-.rank{width:26px;flex:0 0 26px;font-variant-numeric:tabular-nums;font-weight:700;
-  font-size:13px;color:var(--dim);padding-top:2px;text-align:center}
-.rank.r1{color:#f5c542}.rank.r2{color:#c9d2e3}.rank.r3{color:#d08a52}
-.body{flex:1;min-width:0}
-.l1{display:flex;align-items:baseline;gap:8px}
-.name{font-weight:650;font-size:15px;word-break:break-word;color:var(--fg)}
-.gain{margin-left:auto;font-size:13px;font-weight:700;color:var(--good);
-  font-variant-numeric:tabular-nums;white-space:nowrap}
-.meta{font-size:12px;color:var(--dim);margin-top:2px}
-.desc{font-size:13px;color:#b9c1cf;margin-top:6px;display:-webkit-box;
+.card.dim{opacity:.65}
+.card.dim .name{text-decoration:line-through}
+.body,.repo-label{min-width:0;flex:1}
+.body{display:flex;flex-direction:column;align-items:stretch}
+.l1{display:flex;align-items:center;gap:10px}
+.name{font-weight:650;font-size:16px;word-break:break-word;color:var(--fg);line-height:1.32}
+a.name:after{content:'';position:absolute;inset:0;border-radius:15px}
+.card:focus-within{border-color:var(--acc)}
+.repo-label .name{display:block;font-size:17px;letter-spacing:-.2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.owner{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ident{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:10px;
+  background:color-mix(in srgb,var(--tone) 14%,var(--card));color:var(--tone)}
+.ident svg{width:25px;height:25px}
+[data-theme="light"] .ident svg{filter:brightness(.74)}
+.stars,.gain,.meta,.fact,.score{font-variant-numeric:tabular-nums}
+.stars,.gain{margin-left:auto;font-size:14px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.gain{color:var(--good)}
+.stars{color:var(--text)}
+.stars svg{color:var(--warn);width:16px;height:16px}
+.meta,.fact{font-size:12px;color:var(--dim);margin-top:6px}
+.meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.desc{font-size:14px;color:var(--text);margin:11px 0 0;line-height:1.62;display:-webkit-box;
   -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
-.chip{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--card2);
-  color:var(--dim);border:1px solid var(--line)}
-.chip.new{color:#0b0d12;background:var(--good);border-color:var(--good);font-weight:600}
-.chip.rise{color:var(--warn);border-color:#3a3320;background:#231d10}
-.chip.lang{color:var(--acc);border-color:#2b3350;background:#181d2b}
-.chip.up{color:#4ade80;border-color:#1e3a2a;background:#12241a}
-.chip.down{color:#f87171;border-color:#3a2020;background:#241313}
+.rcard .rdesc{-webkit-line-clamp:2;margin:13px 0 14px;min-height:3.24em}
+.fact{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:auto}
+.language{display:inline-flex;align-items:center;gap:6px;color:var(--text)}
+.language:before{content:'';border-radius:50%;width:9px;height:9px;background:var(--dot,var(--dim))}
+.fact .last{margin-left:auto;white-space:nowrap}
+.reason{color:var(--acc);font-size:11px;background:var(--soft);border-radius:5px;padding:2px 6px}
+.radar-axes{display:flex;gap:14px;align-items:center;border-top:1px solid var(--subline);margin-top:14px;padding-top:12px;
+  font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+.axis{flex:1;display:flex;align-items:baseline;justify-content:space-between;position:relative;padding-bottom:7px;white-space:nowrap}
+.axis b{font-size:12px;color:var(--text);font-weight:500}
+.axis:after{content:'';position:absolute;height:3px;bottom:0;left:0;right:0;border-radius:2px;
+  background:linear-gradient(to right,var(--acc) var(--value),var(--line) var(--value))}
+.score{color:var(--acc);font-weight:650;font-size:16px;margin-left:3px}
+.rank{flex:none;min-width:27px;padding:2px 4px;text-align:center;font-weight:650;font-size:14px;color:var(--dim);
+  font-variant-numeric:tabular-nums;align-self:flex-start;background:var(--card2);border-radius:6px}
+.rank.r1{color:var(--warn)}.rank.r2{color:var(--text)}.rank.r3{color:#d58e52}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:12px;padding:2px 7px;border-radius:6px;background:var(--card2);color:var(--dim)}
+.chip.new,.chip.up,.chip.lang{color:var(--acc);background:var(--soft)}
+.chip.rise{color:var(--warn)}
+.chip.down,.noise-reasons .chip{color:var(--bad)}
+.noise-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  font-size:13px;color:var(--dim);background:var(--card);border:1px dashed var(--line);
+  border-radius:11px;padding:10px 12px;margin:4px 0 10px}
+.noise-bar .why{flex:1;min-width:0}
+.noise-bar button{color:var(--acc);padding:4px}
+.noise-reasons{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.odesc{font-size:12px;color:var(--dim);margin-top:3px;font-weight:400;line-height:1.5}
+.orow.def{border-color:var(--edge);background:var(--soft)}
+.odef{font-size:11px;color:var(--acc);margin-left:7px}
+@media(max-width:699px){
+  main{padding-top:12px}
+  .radar-banner{min-height:86px}
+  .radar-art{width:52%;right:-3%;opacity:.95;mask-image:radial-gradient(ellipse 50% 63% at 59% 53%,#000 30%,transparent 90%)}
+  .radar-title h1{font-size:24px}
+  .radar-sub{font-size:12px;gap:5px;max-width:72vw}
+  .focus-row{margin-top:9px;gap:8px}
+  .focus{padding:0 11px;height:38px;gap:6px}
+  .shuffle{padding:0 1px 0 5px}
+  .card{padding:14px}
+  .radar-axes{gap:12px}
+}
+@media(max-width:374px){
+  .radar-axes{gap:8px}
+  .axis{flex-direction:column;align-items:center}
+  .tool{padding:0 5px}
+  #fbtn .ico{display:none}
+  #fbtn{gap:2px}
+  .radar-sub{max-width:64vw;font-size:11px}
+  .fact{gap:5px}
+  .fact .last{font-size:11px}
+  .logo{font-size:19px;gap:4px}
+  .logo svg{width:24px}
+}
 .empty,.err{text-align:center;color:var(--dim);padding:40px 10px;font-size:14px}
 .err button{margin-top:12px;border:1px solid var(--line);background:var(--card);
   border-radius:9px;padding:8px 16px}
 footer{color:var(--dim);font-size:11px;text-align:center;padding:0 20px 30px;line-height:1.8}
 footer a{color:var(--acc)}
-.skel{height:78px;border-radius:14px;background:linear-gradient(90deg,#151922,#1c2130,#151922);
+.skel{height:180px;border-radius:14px;background:linear-gradient(90deg,var(--card),var(--card2),var(--card));
   background-size:200% 100%;animation:sh 1.2s infinite;margin-bottom:8px}
 @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
@@ -118,7 +231,7 @@ footer a{color:var(--acc)}
   text-overflow:ellipsis;white-space:nowrap}
 .bar-t{flex:1;height:16px;background:var(--card);border-radius:5px;overflow:hidden;
   border:1px solid var(--line)}
-.bar-f{height:100%;background:linear-gradient(90deg,#7c8cff,#4ade80);border-radius:4px}
+.bar-f{height:100%;background:var(--acc);border-radius:4px}
 .bar-v{width:62px;flex:0 0 62px;text-align:right;color:var(--dim);
   font-variant-numeric:tabular-nums;font-size:12px}
 
@@ -152,7 +265,7 @@ footer a{color:var(--acc)}
 .hint{font-size:12px;color:var(--dim);margin-bottom:14px;line-height:1.6}
 /* 「再按一次返回退出」提示：列表根上第一次返回不退出，只给一条轻提示 */
 #exitHint{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));
-  transform:translate(-50%,14px);background:rgba(30,35,46,.96);color:var(--fg);
+  transform:translate(-50%,14px);background:var(--card2);color:var(--fg);
   border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-size:13px;
   opacity:0;pointer-events:none;z-index:99;display:none;
   box-shadow:0 6px 22px rgba(0,0,0,.45);white-space:nowrap}
@@ -164,7 +277,7 @@ footer a{color:var(--acc)}
   border:1px solid var(--line);border-radius:11px;padding:9px 10px}
 .orow.off{opacity:.42}
 .oname{flex:1;font-size:14px;font-weight:600}
-.oic{width:38px;height:32px;border-radius:8px;border:1px solid var(--line);
+.oic{width:42px;height:38px;border-radius:8px;border:1px solid var(--line);
   background:var(--card2);font-size:12px;color:var(--fg);display:grid;place-items:center}
 .oic[disabled]{opacity:.3}
 .oic.on{color:var(--dim);border-style:dashed}
@@ -175,9 +288,9 @@ footer a{color:var(--acc)}
 .page.on{display:flex}
 body.detail header,body.detail main,body.detail footer{display:none}
 .pbar{display:flex;align-items:center;gap:10px;padding:10px 14px;
-  border-bottom:1px solid var(--line);background:#0b0d12;position:sticky;top:0;z-index:5}
-.back{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);
-  background:var(--card);display:grid;place-items:center;font-size:16px;flex:0 0 32px}
+  border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+.back{width:40px;height:40px;border-radius:9px;border:1px solid var(--line);
+  background:var(--card);display:grid;place-items:center;font-size:16px;flex:0 0 40px}
 .pbar .t{font-weight:650;font-size:15px;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;flex:1}
 .pbody{flex:1;padding:16px 14px calc(28px + env(safe-area-inset-bottom,0px))}
@@ -185,9 +298,9 @@ body.detail header,body.detail main,body.detail footer{display:none}
   word-break:break-word;margin-bottom:8px;color:var(--fg)}
 .d-title:active{color:var(--acc)}
 .d-sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px}
-.d-desc{font-size:14px;color:#c6cdda;line-height:1.62}
+.d-desc{font-size:14px;color:var(--text);line-height:1.62}
 .tr-note{font-size:11px;color:var(--dim);margin-top:6px;display:flex;align-items:center;gap:8px}
-.tr-note button{font-size:11px;color:var(--acc);text-decoration:underline}
+.tr-note button{font-size:13px;color:var(--acc);padding:6px;text-decoration:underline}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 4px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
 .cell{background:var(--card);border:1px solid var(--line);border-radius:11px;
@@ -206,24 +319,13 @@ body.detail header,body.detail main,body.detail footer{display:none}
 .pactions{display:flex;gap:8px;margin-top:22px}
 .btn{flex:1;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);
   background:var(--card2);font-size:14px;font-weight:650}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#0b0d12}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .hist{display:flex;flex-direction:column;gap:5px}
 .hrow{display:flex;align-items:center;gap:10px;font-size:13px;
   background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 11px}
 .hrow .p{color:var(--dim);font-variant-numeric:tabular-nums;min-width:84px}
 .hrow .r{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:650}
 .hrow .g{color:var(--good);font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
-
-/* ---------- 应用外壳与列表布局 ----------
-   桌面浏览器默认有白底和外层滚动条：这里把主题色也写进 color-scheme，
-   否则宽屏下会露出一圈白边。 */
-html{background:var(--bg);color-scheme:dark}
-body{min-height:100vh;display:flex;flex-direction:column}
-
-/* 外壳统一限宽：手机上等于原样（100%），宽屏上收在可读宽度内 */
-header{width:100%;max-width:var(--sheet);margin:0 auto;left:0;right:0}
-main{width:100%;max-width:var(--sheet);margin:0 auto;flex:1 1 auto}
-footer{width:100%;max-width:var(--sheet);margin:0 auto}
 
 /* ★ iPad / 宽屏：卡片走网格。
    为什么不是给容器加 padding：iPad 横屏 1180–1366 CSS px 足够放 3 列，
@@ -244,7 +346,7 @@ footer{width:100%;max-width:var(--sheet);margin:0 auto}
   main.grid .loadmore-btn{grid-column:1 / -1}
   main.grid .sect,
   main.grid .kv{grid-column:1 / -1}
-  main.grid .desc{-webkit-line-clamp:3}
+  main.grid .desc:not(.rdesc){-webkit-line-clamp:3}
   main.grid .rcard{margin-bottom:0}
   .radar-more{grid-column:1 / -1}
   /* 骨架屏也要是网格，否则加载时一列、加载完变两列，页面会跳 */
@@ -258,26 +360,16 @@ footer{width:100%;max-width:var(--sheet);margin:0 auto}
   main.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* 平板：触摸目标更大、下拉框不再被 48% 卡住 */
-@media (min-width:700px){
-  .tab{padding:8px 16px;font-size:14px}
-  .fbtn{padding:7px 14px;font-size:13px}
-  select,input{padding:9px 11px;font-size:14px}
-  select{max-width:320px}
-  .card{padding:14px}
-  .name{font-size:15.5px}
-  .rank{width:32px;flex:0 0 32px}
-}
-
-/* 桌面（鼠标/触控板）：悬停反馈 + 双列容器下的内容页居中 */
 @media (hover:hover) and (pointer:fine){
-  .card{cursor:pointer;transition:border-color .15s,background .15s}
-  .card:hover{border-color:#33405c;background:var(--card2)}
-  .tab:hover{border-color:#33405c}
-  .tag:hover{border-color:#33405c}
-  .radar-focus .chip:hover{border-color:var(--acc)}
+  .card[data-name],.card[data-mention]{cursor:pointer;transition:border-color .16s}
+  .card[data-name]:hover,.card[data-mention]:hover{border-color:var(--edge);background:var(--card2)}
+  .tab:hover,.tool:hover,.shuffle:enabled:hover,.radar-title button:hover{color:var(--acc)}
+  .tool:hover,.shuffle:enabled:hover{background:var(--card2)}
+  .tag:hover,.focus:hover,.btn:hover,.oic:enabled:hover{border-color:var(--acc)}
 }
-
+@media (prefers-reduced-motion:reduce){
+  .skel{animation:none}
+}
 /* 详情页：宽屏下限制正文行长（一行 60–70 个英文字符才是可读宽度），
    详情内容居中，而不是把 1300px 宽的文字拉成一行 */
 @media (min-width:700px){
@@ -289,41 +381,63 @@ footer{width:100%;max-width:var(--sheet);margin:0 auto}
   .pbody .pactions{max-width:860px}
 }
 
-/* 横屏手机（高度很小）：把吸顶头部压薄，避免吃掉半个屏幕 */
-@media (max-height:520px) and (min-width:700px){
-  header{padding:6px 14px 4px}
-  .top{margin-bottom:6px}
+.orow.range{display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:6px}
+.orow.range .oname{grid-column:1 / -1}
+.range .oic{width:auto}
+.oic[data-sw]:not(.on),.oic[data-rg]:not(.on){background:var(--soft);border-color:var(--edge);color:var(--acc)}
+body.detail .pbar{padding-inline:max(16px,calc((100% - 860px)/2));padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.pbody{min-width:0;overflow-wrap:anywhere}
+.grid4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cell{padding-inline:3px}
+.chart-range{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:4px}
+.spark{background:var(--card);border-radius:12px;overflow:hidden}
+.sect-h,.grp-h{font-size:14px;color:var(--text)}
+@media (min-width:700px){
+  main.grid{gap:16px}
+  main.grid .pgroup{gap:16px}
+  main.grid .card{padding:18px}
+  main.grid .radar-head{margin:0 0 4px}
 }
-
+@media (min-width:700px) and (max-width:760px), (min-width:1040px) and (max-width:1140px) {
+  .radar-axes{gap:9px}
+  main.grid .card{padding:14px}
+}
 </style>
 </head>
 <body>
 <header>
-  <div class="top">
-    <div class="logo">Trend<b>shift</b></div>
-    <button class="fbtn" id="fbtn">过滤器<b id="fcount" style="display:none"></b></button>
+  <div class="mast">
+    <div class="logo"><svg viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18 10 11 14 15 22 5 M15 5h7v7"/></svg>Trendshift</div>
+    <nav class="tabs" id="tabs" aria-label="栏目"></nav>
+    <div class="tools">
+      <button class="tool" id="fbtn" hidden><span data-icon="filter"></span>过滤<b id="fcount" hidden></b></button>
+      <button class="tool" id="orderBtn" aria-label="栏目排序与隐藏"><span data-icon="layout"></span>栏目</button>
+      <button class="tool" id="theme" aria-label="切换明暗主题"></button>
+    </div>
   </div>
-  <div class="tabs" id="tabs"></div>
-  <div class="row2" id="rowSort">
-    <select id="lang"><option value="">全部语言</option></select>
-    <select id="sort">
-      <option value="rank">按榜单排名</option>
-      <option value="gain">按涨星数</option>
-      <option value="total">按总星数</option>
-    </select>
+  <div class="controls">
+    <div class="row2" id="rowSort">
+      <select id="lang" aria-label="编程语言"><option value="">全部语言</option></select>
+      <select id="sort" aria-label="排序方式">
+        <option value="rank">榜单排名</option>
+        <option value="gain">涨星数</option>
+        <option value="total">总星数</option>
+      </select>
+    </div>
+    <div class="row2" id="rowStats" style="display:none">
+      <select id="stYear" aria-label="年份"></select>
+      <select id="stMonth" aria-label="月份"></select>
+      <select id="stMetric" aria-label="统计指标">
+        <option value="stars">新增 Star</option>
+        <option value="forks">新增 Fork</option>
+      </select>
+    </div>
+    <div class="row2" id="rowPeriod">
+      <select id="period" aria-label="上榜期次"></select>
+      <label class="search"><span data-icon="search"></span><input id="q" type="search" aria-label="跨期搜索" placeholder="跨期搜索仓库或描述" autocomplete="off"></label>
+    </div>
   </div>
-  <div class="row2" id="rowStats" style="display:none">
-    <select id="stYear"></select>
-    <select id="stMonth"></select>
-    <select id="stMetric">
-      <option value="stars">新增 Star</option>
-      <option value="forks">新增 Fork</option>
-    </select>
-  </div>
-  <div class="row2" id="rowPeriod">
-    <select id="period"></select>
-    <input id="q" type="search" placeholder="搜仓库/描述（全期次）" autocomplete="off">
-  </div>
+  <div id="offline" role="status" hidden>暂时无法更新，正在显示缓存数据<button id="reconnect">重试</button></div>
 </header>
 <main id="list"></main>
 <footer>
@@ -335,7 +449,7 @@ footer{width:100%;max-width:var(--sheet);margin:0 auto}
 
 <div class="page" id="page">
   <div class="pbar">
-    <button class="back" id="back">←</button>
+    <button class="back" id="back" aria-label="返回">←</button>
     <div class="t" id="ptitle"></div>
   </div>
   <div class="pbody" id="pbody"></div>
@@ -343,7 +457,7 @@ footer{width:100%;max-width:var(--sheet);margin:0 auto}
 
 <script>
 /* 栏目定义。默认顺序按使用频率：日更榜单最常用，长期/统计类靠后。
-   用户可在界面里拖动排序或隐藏（存 localStorage）。 */
+   用户可在栏目面板排序或隐藏（存 localStorage）。 */
 const TFS = [
   ['radar','雷达'],['weekly','本周'],['daily','今日'],['mentions','热议'],['topics','主题'],
   ['monthly','本月'],['ghtrend','热门'],['devs','开发者'],['yearly','今年'],['stats','统计'],
@@ -405,6 +519,65 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+/* 图标和仓库标识在本地生成。翻页时无需另外加载每个作者的头像。 */
+const ICONS = {
+  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0',
+  moon:'M21 13a9 9 0 1 1-10-10A7.5 7.5 0 0 0 21 13Z',
+  layout:'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
+  filter:'M3 7h4m4 0h10M3 17h10m4 0h4M7 4v6h4V4zM13 14v6h4v-6z',
+  radar:'M21.8 10a10 10 0 1 1-7.9-7.8M17.8 11a6 6 0 1 1-5-4.9M12 12l9-9M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
+  star:'m12 2 3.1 6.4 7 .9-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-.9Z',
+  fork:'M6 8v1q0 3 3 3h6q3 0 3-3V8m-6 4v5M8.5 5.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m-6 14a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4',
+  shuffle:'M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2.5 0 4-3M15 8q1.5-2 3-2h3m-3-3 3 3-3 3',
+  mobile:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 18h2',
+  proxy:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20',
+  ai:'M10 3q0 10 9 10-9 0-9 9 0-9-8-9 8 0 8-10Zm9-1v6m-3-3h6',
+  maker:'M8 6l-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
+  media:'M3 5h18v14H3zM10 9l5 3-5 3z',
+};
+function icon(key){
+  return '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[key] + '"/></svg>';
+}
+function syncTheme(){
+  const light = document.documentElement.dataset.theme === 'light';
+  const button = $('#theme');
+  button.innerHTML = icon(light ? 'moon' : 'sun');
+  button.title = light ? '切换到深色' : '切换到浅色';
+  button.setAttribute('aria-label', button.title);
+  $('meta[name="theme-color"]').content = light ? '#f6f8fa' : '#0d1014';
+}
+
+function identicon(owner){
+  const tones = ['#b394ff','#65adff','#fb9279','#61d7c3','#ea8cbc','#ffbd63','#92c974','#79ccff'];
+  let hash = 0;
+  for (const ch of owner.toLowerCase()) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+  let path = '';
+  for (let y = 0; y < 5; y++) {
+    for (let x = 0; x < 3; x++) {
+      if (!(hash & (1 << (3*y + x)))) continue;
+      path += 'M' + x + ' ' + y + 'h1v1h-1z';
+      if (x !== 2) path += 'M' + (4-x) + ' ' + y + 'h1v1h-1z';
+    }
+  }
+  return '<span class="ident" aria-hidden="true" style="--tone:' + tones[(hash >>> 16) % tones.length] +
+    '"><svg viewBox="0 0 5 5" fill="currentColor"><path d="' + path + '"/></svg></span>';
+}
+function repoLabel(name, avatar){
+  const [owner, repo] = name.split('/');
+  return (avatar ? identicon(owner) : '') + '<div class="repo-label"><a class="name" href="#repo=' +
+    encodeURIComponent(name) + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' +
+    esc(repo || owner) + '</a><div class="owner">' + esc(owner) + '</div></div>';
+}
+function languageLabel(lang){
+  if (!lang || lang === 'Unknown') return '';
+  const colors = { JavaScript:'#e9d74d', TypeScript:'#4795ed', Python:'#5ca4dd', Rust:'#e69a70',
+    Kotlin:'#b88aff', Swift:'#ff7754', Dart:'#42bed7', Go:'#39bacc', Java:'#dd9556', HTML:'#f37754',
+    'C++':'#f384ad', 'C#':'#52bb52', Shell:'#89ce55', Ruby:'#f16c67', Vue:'#46c796', CSS:'#8c6ae6' };
+  return '<span class="language" style="--dot:' + (Object.hasOwn(colors,lang) ? colors[lang] : 'var(--dim)') + '">' + esc(lang) + '</span>';
+}
+
 function k(n){
   n = Number(n) || 0;
   if (Math.abs(n) >= 1e6) return (n/1e6).toFixed(1).replace(/\.0$/,'') + 'M';
@@ -436,7 +609,14 @@ function snapKey(s){
   let k = 'ts:last:' + s.tf + ':' + (s.lang || '');
   if (s.q) k += ':q=' + s.q;
   else if (s.tf === 'topics' && s.topicSlug) k += ':topic=' + s.topicSlug;
-  else if (s.tf === 'stats') k += ':ym=' + (st.statYear || '') + '-' + (st.statMonth || '');
+  else if (s.tf === 'stats') {
+    k += ':ym=' + (s.statYear || st.statYear || '') + '-' + (s.statMonth || st.statMonth || '');
+    if (s.metric && s.metric !== 'stars') k += ':metric=' + s.metric;
+  } else {
+    // 最新一期、默认排名沿用旧键，手动查看历史不能覆盖冷启动快照。
+    if (s.period) k += ':period=' + s.period;
+    if (s.sort && s.sort !== 'rank') k += ':sort=' + s.sort;
+  }
   return k;
 }
 
@@ -487,12 +667,21 @@ async function api(path, params){
     if (path === 'api/radar' && Date.now() - (hit._clientCachedAt || 0) >= API_MEM_TTL) cache.delete(key);
     else return hit;
   }
+  const generation = st.refreshToken;
   const r = await fetch(u, { headers: { accept: 'application/json' } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
   // Worker 兜底错误对象：不能当数据用，否则渲染时 d.items 为 undefined 直接崩
   if (j && j.error) throw new Error(j.error);
+  // 由当前请求的调用方决定是否提示离线，后台语言请求不能更改列表状态。
+  if (r.headers.get('X-Trendshift-Cache') === 'fallback') {
+    Object.defineProperty(j, '_offline', { value: true });
+    return j;
+  }
+  // 同一地址被刷新两次，先发后到的响应也不能覆盖较新的内存缓存。
+  if (generation !== st.refreshToken && cache.has(key)) return j;
   if (path === 'api/radar') Object.defineProperty(j, '_clientCachedAt', { value: Date.now(), configurable: true });
+  if (cache.size >= 96) cache.delete(cache.keys().next().value);
   cache.set(key, j);
   return j;
 }
@@ -505,7 +694,7 @@ async function ghInfo(name){
   const hit = read(key);
   if (hit && Date.now() - hit.t < 6 * 3600 * 1000) return hit.v;
   try {
-    const r = await fetch('https://api.github.com/repos/' + name, {
+    const r = await fetchWithTimeout('https://api.github.com/repos/' + name, 5000, {
       headers: { accept: 'application/vnd.github+json' },
     });
     if (!r.ok) return { ok: false, status: r.status };
@@ -707,7 +896,18 @@ async function translateBatch(texts){
 }
 
 /* ---------- 列表 ---------- */
-function skeleton(n){ $('#list').innerHTML = new Array(n).fill('<div class="skel"></div>').join(''); }
+function skeleton(n){
+  $('#list').classList.toggle('grid', BOARD.has(st.tf) || st.tf === 'radar');
+  $('#list').setAttribute('aria-busy', 'true');
+  $('#offline').hidden = true;
+  $('#fcount').hidden = true;
+  $('#period').disabled = true;
+  $('#sort').disabled = !!st.q;
+  $('#fbtn').hidden = !(st.tf === 'mentions' || (BOARD.has(st.tf) && !st.q));
+  const head = st.tf === 'radar' ? radarHeading({}, false) : '';
+  $('#list').innerHTML = head + new Array(n).fill('<div class="skel"></div>').join('');
+  if (head) $('#list .radar-head').inert = true;
+}
 
 /* ---------- 主题 ---------- */
 function renderTopics(topics){
@@ -754,11 +954,11 @@ function renderTopic(d){
     return;
   }
   $('#list').innerHTML = head + d.items.map(e =>
-    '<article class="card" data-name="' + esc(e.n) + '">' +
+    '<article class="card" tabindex="0" role="link" data-name="' + esc(e.n) + '">' +
       '<div class="body">' +
         '<div class="l1"><span class="name">' + esc(e.n) + '</span>' +
-          '<span class="gain">' + k(e.s) + '★</span></div>' +
-        '<div class="meta">' + k(e.s) + '★ · ' + k(e.f) + ' fork' +
+          '<span class="stars">' + icon('star') + k(e.s) + '</span></div>' +
+        '<div class="meta">' + icon('fork') + k(e.f) +
           (e.c ? ' · 建于 ' + esc(String(e.c).slice(0, 10)) : '') + '</div>' +
         (e.d ? '<div class="desc" data-i18n="' + esc(e.d) + '">' + esc(T(e.d)) + '</div>' : '') +
         (e.l ? '<div class="chips"><span class="chip lang">' + esc(e.l) + '</span></div>' : '') +
@@ -770,7 +970,7 @@ function renderTopic(d){
 function renderGh(items){
   if (!items || !items.length) { $('#list').innerHTML = '<div class="empty">暂无数据</div>'; return; }
   $('#list').innerHTML = items.map((e, i) =>
-    '<article class="card" data-name="' + esc(e.n) + '">' +
+    '<article class="card" tabindex="0" role="link" data-name="' + esc(e.n) + '">' +
       '<div class="rank' + (i === 0 ? ' r1' : i === 1 ? ' r2' : i === 2 ? ' r3' : '') + '">' + (i + 1) + '</div>' +
       '<div class="body">' +
         '<div class="l1"><span class="name">' + esc(e.n) + '</span>' +
@@ -826,11 +1026,15 @@ function updateFcount(){
   const el = $('#fcount');
   if (!el) return;
   const n = st.noiseCount || 0;
-  if (n > 0) { el.textContent = n; el.style.display = ''; }
-  else { el.textContent = ''; el.style.display = 'none'; }
+  if (n > 0) { el.textContent = n; el.hidden = false; }
+  else { el.textContent = ''; el.hidden = true; }
 }
 
 function render(){
+  $('#list').setAttribute('aria-busy', 'false');
+  $('#offline').hidden = !st.offline;
+  $('#period').disabled = !st.data?.period || !!st.q;
+
   const d = st.data;
   bindNoiseBar();
   /* 榜单与雷达走网格（宽屏多列）；热议/主题/统计是单列信息流，误进网格会被切成碎块 */
@@ -838,6 +1042,7 @@ function render(){
     const l = $('#list'); if (l) l.classList.remove('grid');
   }
   if (st.err) {
+    st.noiseCount = 0;
     $('#list').innerHTML = '<div class="err">加载失败：' + esc(st.err) + '<br><button id="retry">重试</button></div>';
     const b = $('#retry'); if (b) b.onclick = () => refresh(true);
     updateFcount();
@@ -874,12 +1079,14 @@ function render(){
   }
 
   if (d.search) {
+    $('#list').classList.add('grid');
     st.noiseCount = 0; updateFcount();
     if (!d.search.items.length) {
       $('#list').innerHTML = '<div class="empty">没有匹配的仓库（需 ≥2 字符）</div>';
       return;
     }
-    $('#list').innerHTML = d.search.items.map(e => card(e, null)).join('');
+    $('#list').innerHTML = '<div class="grp-h" style="grid-column:1/-1">跨期搜索 · ' +
+      d.search.items.length + ' 个仓库</div>' + d.search.items.map(e => card(e, null)).join('');
     return;
   }
 
@@ -916,6 +1123,7 @@ function pageHtml(pg){
 }
 
 function renderBoard(full){
+  $('#offline').hidden = !st.offline;
   const pages = boardView();
   const list = $('#list');
   list.classList.add('grid');            // 宽屏两/三列，手机上该规则不生效
@@ -962,10 +1170,11 @@ function armSentinel(){
 
 /* 加载下一页：取剩余期次里的第一个，追加到列表末尾 */
 async function loadMoreBoard(){
-  if (st.loading || !st.hasMore) return;
+  if (st.loading || st.fetching || st.needManual || !st.hasMore || !st.pages) return;
+  if (document.body.classList.contains('detail')) return;
   if (!BOARD.has(st.tf) || st.q) return;
   st.loading = true;
-  const pToken = st.pagingToken || 0;
+  const pToken = st.pagingToken;
   /* 只在「连续多次加载都没铺满一屏」时才转手动按钮：
      冷门语言每期 1~2 条，不设限会连发几十次请求。
      判据是「本轮新增条数」，不是「累计加载次数」——
@@ -984,8 +1193,9 @@ async function loadMoreBoard(){
     const d = await api('api/list', {
       tf: st.tf, lang: st.lang, period: next, sort: st.sort,
     });
-    // 翻页期间用户可能切了栏目/语言
-    if (pToken !== (st.pagingToken || 0) || !st.pages) { st.loading = false; return; }
+    // 切换栏目或语言后，loading 可能已属于新一轮翻页。
+    if (pToken !== st.pagingToken || !st.pages) return;
+    if (d._offline) st.offline = true;
     let added = 0;
     if (d.items && d.items.length) {
       st.pages.push({ period: d.period || next, items: d.items, prev: d.prev || {} });
@@ -998,13 +1208,16 @@ async function loadMoreBoard(){
     }
     st.periodsLeft = (st.periodsLeft || []).filter(x => x !== next);
     st.hasMore = st.periodsLeft.length > 0;
+    if (st.offline && st.hasMore) st.needManual = true;
     /* 空期次没有新增页时不要渲染：pages.length 没变，renderBoard(false)
        会掉进 else 分支把已滚动的几百张卡片整块重建（闪烁且滚动位置丢失）。 */
-    if (added) renderBoard(false);
+    if (added || st.needManual) renderBoard(false);
   } catch(e) {
-    // 静默失败：保持哨兵在视口外，用户继续下滑会再次触发
+    if (pToken !== st.pagingToken || !st.pages) return;
+    // 断网时停止哨兵与定时器的自动重试，保留当前内容及手动重试入口。
     st.loading = false;
-    setTimeout(armSentinel, 1500);
+    st.needManual = true;
+    renderBoard(true);
     return;
   }
   st.loading = false;
@@ -1124,43 +1337,81 @@ function radarSeenSet(names) {
 
 function radarWhy(e) {
   const bits = [];
-  if (e.recent) bits.push('近期新上榜');
+  if (e.periods === 1) bits.push('首次上榜');
   /* ★ 「冷门」判据必须是绝对星数，不能只看三轴分数：
      4.8 万星的仓库 surOf 约 0.03，被打个「新鲜」就贴上「冷门」标签是自相矛盾的文案
      （实测抓到的例子：ccch1mneyyy/dsh-Go 48,203★ 被标成「新鲜」）。
      与 surOf 的平台期对齐：1000 星以下才算冷门。 */
   if ((e.s || 0) < 1000) bits.push('千星以内');
-  if (e.periods <= 2 && e.periods > 0) bits.push('首次被看见');
+  if (e.recent) bits.push('近期上榜');
   if (e.rel >= 0.8) bits.push('对口');
   if (e.val >= 0.8) bits.push('口碑扎实');
-  if (!bits.length) bits.push('值得一看');
   return bits.slice(0, 3);
 }
 
-function radarCard(e, i) {
+function radarCard(e) {
   const why = radarWhy(e);
-  const when = e.last_period ? (e.last_tf === 'daily' ? e.last_period.slice(5) :
-    e.last_tf === 'weekly' ? e.last_period.replace(/^\d{4}-/, '') : e.last_period) : '';
+  const axes = [['对口', e.rel], ['冷门', e.sur], ['扎实', e.val], ['新鲜', e.fresh]];
+  const when = e.last_period ? '最近上榜 ' + e.last_period : '';
   return '<article class="card rcard" data-name="' + esc(e.n) + '">' +
     '<div class="body">' +
-      '<div class="l1"><span class="name">' + esc(e.n) + '</span>' +
-        '<span class="gain">' + k(e.s) + '★</span></div>' +
-      '<div class="desc rdesc" data-i18n="' + esc(e.d || '') + '">' + esc(T(e.d) || e.d || '') + '</div>' +
-      '<div class="chips">' +
-        (e.l ? '<span class="chip lang">' + esc(e.l) + '</span>' : '') +
-        why.map(w => '<span class="chip radar-why">' + w + '</span>').join('') +
-        (when ? '<span class="chip">' + esc(when) + ' 上榜</span>' : '') +
-        '<span class="chip">上榜 ' + e.periods + ' 期 · 最好第 ' + e.best + '</span>' +
+      '<div class="l1">' + repoLabel(e.n, true) +
+        '<span class="stars" title="' + esc(e.s) + ' Stars">' + icon('star') + k(e.s) + '</span></div>' +
+      '<div class="desc rdesc" data-i18n="' + esc(e.d || '') + '">' + esc(T(e.d) || '暂无简介') + '</div>' +
+      '<div class="fact">' + languageLabel(e.l) +
+        (why.length ? '<span class="reason" title="' + esc(why.join(' · ')) + '">' + esc(why[0]) + '</span>' : '') +
+        '<span class="last" title="' + esc(when) + '">上榜 ' + esc(e.periods) + ' 期 · 最高 #' + esc(e.best) + '</span>' +
       '</div>' +
-      /* 三轴明细保留：不做黑盒推荐 */
-      '<div class="radar-axes">' +
-        '<span>对口 ' + Math.round(e.rel * 100) + '</span>' +
-        '<span>冷门 ' + Math.round(e.sur * 100) + '</span>' +
-        '<span>扎实 ' + Math.round(e.val * 100) + '</span>' +
-        '<span>新鲜 ' + Math.round((e.fresh == null ? 0 : e.fresh) * 100) + '</span>' +
-        '<span class="sc">' + Number(e.score || 0).toFixed(2) + '</span>' +
-      '</div>' +
+      '<div class="radar-axes">' + axes.map(([label, value]) => {
+        const n = Math.round((value || 0) * 100);
+        return '<span class="axis" style="--value:' + n + '%">' + label + '<b>' + n + '</b></span>';
+      }).join('') +
+      '<span class="score" title="推荐分">' + Number(e.score || 0).toFixed(2) + '</span></div>' +
     '</div></article>';
+}
+
+const RADAR_ART = `<div class="radar-art" aria-hidden="true">
+<svg viewBox="0 0 610 120" preserveAspectRatio="xMidYMid slice" fill="none">
+  <defs>
+    <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="7" cy="7" r=".9" fill="currentColor" opacity=".29"/>
+    </pattern>
+    <linearGradient id="sweep" x1=".85" y1="1" x2=".25" y2="0">
+      <stop stop-color="currentColor" stop-opacity=".55"/><stop offset=".9" stop-color="currentColor" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="ping"><stop stop-color="currentColor" stop-opacity=".55"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+    <g id="blip" fill="currentColor"><circle r="13" fill="url(#ping)"/><circle r="3.2"/><circle r="7" stroke="currentColor" stroke-opacity=".45" fill="none"/></g>
+  </defs>
+  <rect width="610" height="120" fill="url(#dots)"/>
+  <g transform="translate(334 69)">
+    <g stroke="currentColor" opacity=".28">
+      <path d="M-260 0h520M0-100v190M-154 89l308-178M-154-89l308 178" opacity=".65"/>
+      <circle r="36"/><circle r="69"/><circle r="105"/><circle r="149"/><circle r="195"/>
+      <circle r="112" stroke-dasharray="1 6" stroke-width="4"/><circle r="205" stroke-dasharray="1 9" stroke-width="6"/>
+    </g>
+    <path d="M0 0l45-142A149 149 0 0 1 138-56Z" fill="url(#sweep)"/>
+    <path d="M0 0l138-56" stroke="currentColor" stroke-width="1.5"/>
+    <use href="#blip"/><use href="#blip" x="98" y="-39"/><use href="#blip" x="-62" y="-31"/>
+    <use href="#blip" x="63" y="28" opacity=".7"/><use href="#blip" x="-145" y="19" opacity=".65"/>
+    <g fill="currentColor" opacity=".8"><circle r="2" cx="-99" cy="-19"/><circle r="2" cx="146" cy="32"/><circle r="2" cx="193" cy="-28"/><circle r="2" cx="-43" cy="25"/></g>
+  </g>
+</svg></div>`;
+const RADAR_FILTERS = [['', '全部'], ['mobile', '移动端'], ['proxy', '代理'], ['ai', 'AI 与智能体'], ['maker', '开发与自建'], ['media', '影音与阅读']];
+function radarHeading(d, canShuffle){
+  const chips = RADAR_FILTERS.map(([id, label]) =>
+    '<button class="focus' + (radarFocus === id ? ' on' : '') + '" data-focus="' + id +
+    '" aria-pressed="' + (radarFocus === id) + '">' + icon(id || 'layout') + label + '</button>').join('');
+  const missing = (d.missing || []).map(id => TAB_LABEL[id]).filter(Boolean);
+  return '<div class="radar-head"><div class="radar-banner">' + RADAR_ART +
+    '<div><div class="radar-title"><h1>项目雷达</h1><button id="aboutRadar" aria-label="查看推荐规则" aria-expanded="false" aria-controls="method">' + icon('info') + '</button></div>' +
+    '<div class="radar-sub">' + (d.pool == null ? '正在汇总趋势榜…' :
+      '<span>扫描 <b>' + Number(d.pool).toLocaleString('zh-CN') + '</b> 个仓库</span>') +
+    (d.as_of ? '<span>·</span><span>数据截至 ' + esc(d.as_of) + '</span>' : '') + '</div></div></div>' +
+    (missing.length ? '<div class="hint">暂缺' + missing.join('、') + '榜数据</div>' : '') +
+    '<div class="method" id="method" hidden>雷达更偏爱移动开发、AI 和自建工具。推荐分综合兴趣匹配、冷门程度、上榜表现和新鲜度。' +
+    '每轮从四个榜单选出最多 120 个项目，优先展示你在本机没看过的仓库。</div>' +
+    '<div class="focus-row"><div class="radar-focus" role="group" aria-label="筛选方向">' + chips + '</div>' +
+    '<button class="shuffle" id="shuffle" ' + (canShuffle ? '' : 'disabled') + '>' + icon('shuffle') + '换一批</button></div></div>';
 }
 
 let radarFocus = '';
@@ -1187,29 +1438,52 @@ function renderRadar(d) {
     newlyShown.forEach(name => view.recorded.add(name));
   }
   $('#list').classList.add('grid');      // 宽屏多列；手机上该规则不生效
-  const asOf = d.as_of ? '数据更新到 ' + d.as_of : '数据日期未知';
-  const focusChips = [['', '全部']].concat(Object.entries({ mobile: '移动端', proxy: '代理', ai: 'AI 与智能体', maker: '折腾与自建', media: '影音与阅读' }))
-    .map(([id, label]) => '<button class="chip focus' + (radarFocus === id ? ' on' : '') +
-      '" data-focus="' + id + '">' + label + '</button>').join('');
-  const head = '<div class="radar-head">' +
-    '<div class="radar-t">雷达 <span class="radar-n">' + items.length + ' 个 · 池 ' + (d.pool || 0) + '</span></div>' +
-    '<div class="radar-sub">对口 × 冷门 × 扎实 × 新鲜，四项相乘。' + esc(asOf) +
-    '；见过的不删除、只往后排。</div>' +
-    '<div class="radar-focus">' + focusChips + '</div>' +
-  '</div>';
+  const head = radarHeading(d, candidates.length > 20);
+  const offset = $('.radar-focus')?.scrollLeft || 0;
+  const expanded = $('#aboutRadar')?.getAttribute('aria-expanded') === 'true';
   const empty = items.length ? '' : '<div class="empty">这个方向今天没有新面孔<br>' +
     '<span style="font-size:12px">换一个方向，或点「全部」</span></div>';
   const more = candidates.length > items.length && view && view.limit < view.ordered.length
-    ? '<button class="loadmore-btn radar-more">继续探索（再看 20 个）</button>' : '';
+    ? '<button class="loadmore-btn radar-more">' +
+      (candidates.length - items.length >= 20 ? '继续探索（再看 20 个）' :
+        '继续探索（剩余 ' + (candidates.length - items.length) + ' 个）') + '</button>' : '';
   $('#list').innerHTML = head + items.map(radarCard).join('') + more + empty;
+  const about = $('#aboutRadar');
+  about.onclick = () => {
+    const method = $('#method');
+    method.hidden = !method.hidden;
+    about.setAttribute('aria-expanded', String(!method.hidden));
+  };
+  if (expanded) about.click();
+  const strip = $('.radar-focus');
+  strip.scrollLeft = offset;
+  revealActive($('.radar-focus .on'));
+  strip.onscroll = () => updateFocusFade(strip);
+  updateFocusFade(strip);
+  const redraw = () => {
+    renderRadar(d);
+    translateView();
+  };
   const moreBtn = $('#list .radar-more');
   if (moreBtn) moreBtn.onclick = () => {
     view.limit = Math.min(view.limit + 20, view.ordered.length);
-    renderRadar(d);
+    redraw();
   };
-  /* 筛选点击：就地重绘，不发请求（候选已在本地） */
+  $('#shuffle').onclick = () => {
+    // 按当前方向轮换，把本批放到队尾。20 条以内的方向不提供无效切换。
+    const batch = new Set(items.slice(0,20));
+    view.ordered = view.ordered.filter(e => !batch.has(e)).concat([...batch]);
+    view.limit = 20;
+    view.recorded.clear();
+    redraw();
+  };
   document.querySelectorAll('.radar-focus .focus').forEach(b => {
-    b.onclick = () => { radarFocus = b.dataset.focus; renderRadar(d); };
+    b.onclick = () => {
+      if (radarFocus === b.dataset.focus) return;
+      radarFocus = b.dataset.focus;
+      view.limit = 20;
+      redraw();
+    };
   });
 }
 
@@ -1320,7 +1594,7 @@ function filterMentions(items, f){
       (owner === author || author.startsWith(owner.slice(0, 6)) || owner.startsWith(author.slice(0, 6)));
     if (isSelf && bare.length < 120) reasons.push('self');
     if (f.promo && promoHit(text)) reasons.push('promo');
-    if (f.thin && bare.length < 25) reasons.push('thin');
+    if (f.thin && bare.length < 25 && !(m.plat === 'hackernews' && m.title && m.title === body)) reasons.push('thin');
     (reasons.length ? drop : keep).push(reasons.length ? { item: m, reasons } : m);
   }
   return { keep, drop };
@@ -1365,7 +1639,7 @@ function bindNoiseBar(){
   $('#list').addEventListener('click', ev => {
     if (ev.target.closest('.noise-toggle')) {
       ev.stopPropagation();
-      st.showNoise = !st.showNoise; saveFilters(); render();
+      st.showNoise = !st.showNoise; saveFilters(); render(); translateView();
       return;
     }
     if (ev.target.closest('.noise-edit')) {
@@ -1398,14 +1672,13 @@ function mentionsView(items, filters, showNoise){
 /* 单条热议卡片的 HTML。被挡的压暗并列出原因。 */
 function mentionCardHtml(m, reasons){
   const t = (m.at || '').replace('T', ' ').slice(5, 16);
-  return '<article class="card' + (reasons && reasons.length ? ' dim' : '') + '" data-mention="' + m.id + '"' +
+  return '<article class="card' + (reasons && reasons.length ? ' dim' : '') + '" tabindex="0" role="link" data-mention="' + esc(m.id) + '"' +
     (m.repo ? ' data-name="' + esc(m.repo) + '"' : '') + '>' +
     '<div class="body">' +
       '<div class="l1"><span class="name">' + esc(m.repo) + '</span>' +
-        '<span class="gain" style="color:var(--dim);font-weight:600">' + esc(m.plat) + '</span></div>' +
-      '<div class="meta">@' + esc(m.author) + ' · ' + esc(t) + ' UTC</div>' +
+        '<span class="gain" style="color:var(--dim);font-weight:600">' + esc(m.plat === 'hackernews' ? 'Hacker News' : m.plat) + '</span></div>' +
+      '<div class="meta">' + (m.author ? '@' + esc(m.author) + ' · ' : '') + esc(t) + ' UTC</div>' +
       (m.text ? '<div class="desc" data-i18n="' + esc(m.text) + '">' + esc(T(m.text)) + '</div>' : '') +
-      (m.repo ? '<div class="chips"><span class="chip">' + esc(m.repo) + '</span></div>' : '') +
       (reasons && reasons.length ? reasonsHtml(reasons) : '') +
     '</div></article>';
 }
@@ -1413,7 +1686,7 @@ function mentionCardHtml(m, reasons){
 function card(e, prev, reasons){
   const days = e.c ? (Date.now() - Date.parse(e.c)) / 864e5 : 999;
   const chips = [];
-  if (e.l) chips.push('<span class="chip lang">' + esc(e.l) + '</span>');
+  if (e.l) chips.push(languageLabel(e.l));
   if (days <= 30) chips.push('<span class="chip new">新项目</span>');
   if (prev) {
     const pr = prev[e.n];
@@ -1429,9 +1702,9 @@ function card(e, prev, reasons){
   return '<article class="card' + (reasons && reasons.length ? ' dim' : '') + '" data-name="' + esc(e.n) + '">' +
     '<div class="rank' + rc + '">' + r + '</div>' +
     '<div class="body">' +
-      '<div class="l1"><span class="name">' + esc(e.n) + '</span>' +
-        '<span class="gain">+' + k(e.g) + '</span></div>' +
-      '<div class="meta">' + k(e.s) + '★ · ' + k(e.f) + ' fork' +
+      '<div class="l1">' + repoLabel(e.n, false) +
+        '<span class="gain" title="当期涨星">' + icon('star') + (e.g > 0 ? '+' : '') + k(e.g) + '</span></div>' +
+      '<div class="meta">' + icon('star') + k(e.s) + ' · ' + icon('fork') + k(e.f) +
         (e.c ? ' · 建于 ' + esc(e.c.slice(0, 10)) : '') + '</div>' +
       (desc ? '<div class="desc" data-i18n="' + esc(e.d || '') + '">' + esc(desc) + '</div>' : '') +
       (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
@@ -1441,76 +1714,81 @@ function card(e, prev, reasons){
 
 async function refresh(force){
   const token = ++st.refreshToken;
+  resetPaging();   // 手动重试、返回列表也会触发刷新，旧翻页结果一并作废。
   st.fetching = true;
-  const snap = { tf: st.tf, lang: st.lang, q: st.q, topicSlug: st.topicSlug };
-  if (force) { cache.clear(); }
+  st.offline = false;
+  const { tf, topicSlug, metric } = st;
+  const board = BOARD.has(tf);
+  const lang = board ? st.lang : '', q = board ? st.q : '';
+  const period = board ? st.period : null, sort = board ? st.sort : null;
+  const now = new Date();
+  const year = st.statYear || now.getUTCFullYear();
+  const month = st.statMonth || now.getUTCMonth() + 1;
+  const snap = { tf, lang, q, topicSlug, period, sort, metric, statYear: year, statMonth: month };
+  const key = snapKey(snap);
+  if (force) cache.clear();
   st.data = null; st.err = null;
   skeleton(5);
   try {
-    if (st.tf === 'radar') {
-      const radar = await api('api/radar', { n: 120 });
-      if (token !== st.refreshToken) return;
-      /* 每次进入是新一轮，筛选与详情返回仍复用这一轮的对象。 */
-      st.data = { radar: Object.assign({}, radar, { _clientCachedAt: radar._clientCachedAt }) };
-    } else if (st.tf === 'mentions') {
-      st.data = { mentions: await api('api/mentions') };
-    } else if (st.tf === 'topics') {
-      st.data = st.topicSlug
-        ? { topic: await api('api/topic', { slug: st.topicSlug }) }
-        : { topics: (await api('api/topics')).topics };
-    } else if (st.tf === 'ghtrend') {
-      st.data = { ghtrend: (await api('api/ghtrending')).items };
-    } else if (st.tf === 'devs') {
-      st.data = { devs: (await api('api/devs')).items };
-    } else if (st.tf === 'stats') {
-      const now = new Date();
-      const y = st.statYear || now.getUTCFullYear();
-      const m = st.statMonth || (now.getUTCMonth() + 1);
-      st.data = { stats: await api('api/stats', { year: y, month: m, metric: st.metric }) };
-    } else if (st.q) {
-      st.data = { search: await api('api/search', { tf: st.tf, lang: st.lang, q: st.q }) };
-    } else {
-      const d = await api('api/list', { tf: st.tf, lang: st.lang, period: st.period, sort: st.sort });
-      st.period = d.period;
-      st.data = d;
-      // 无限滚动状态：从所选期次开始，只保留它及更早的期次（保持时间倒序）
-      const all = d.periods || [];
-      const startIdx = Math.max(0, all.indexOf(d.period));
-      const tail = all.slice(startIdx);          // [W46, W45, W44, ...]
-      st.bview = null;
-      st.pages = [{ period: d.period, items: d.items, prev: d.prev }];
-      st.periodsLeft = tail.slice(1);            // 剩余更早的
-      st.hasMore = st.periodsLeft.length > 0;
-      st.loading = false;
-      const ll = $('#list'); if (ll) ll.dataset.rendered = '0';
-    }
-    // 慢请求返回时用户可能已切栏目：丢弃，且不能写进别的栏目的缓存
+    // 所有请求先落在局部变量中。旧请求即使成功，也不能修改新栏目的数据、期次或离线状态。
+    let d;
+    if (tf === 'radar') d = await api('api/radar', { n: 120 });
+    else if (tf === 'mentions') d = await api('api/mentions');
+    else if (tf === 'topics') d = topicSlug ? await api('api/topic', { slug: topicSlug }) : await api('api/topics');
+    else if (tf === 'ghtrend') d = await api('api/ghtrending');
+    else if (tf === 'devs') d = await api('api/devs');
+    else if (tf === 'stats') d = await api('api/stats', { year, month, metric });
+    else if (q) d = await api('api/search', { tf, lang, q });
+    else d = await api('api/list', { tf, lang, period, sort });
     if (token !== st.refreshToken) return;
-    /* ★ 快照键必须区分「同一栏目下的不同内容」：搜索词、主题二级页、统计月份。
-       旧键只有 tf:lang，于是「在 weekly 里搜一次关键字」会把 weekly 的离线快照
-       覆盖成搜索结果；断网再进 weekly 看到的是上次搜索的结果。
-       主题二级页同理（全部主题 vs 某个主题是两份完全不同的内容）。 */
-    save(snapKey(snap), st.data);
+
+    st.offline = !!d._offline;
+    if (tf === 'radar') {
+      // 每次进入是新一轮，筛选与详情返回复用这一轮对象。
+      st.data = { radar: Object.assign({}, d, { _clientCachedAt: d._clientCachedAt }) };
+    } else if (tf === 'topics') {
+      st.data = topicSlug ? { topic: d } : { topics: d.topics };
+    } else if (tf === 'ghtrend' || tf === 'devs') {
+      st.data = { [tf]: d.items };
+    } else if (tf === 'mentions' || tf === 'stats') {
+      st.data = { [tf]: d };
+    } else {
+      st.data = q ? { search: d } : d;
+    }
+    // SW 返回的是上次的内容，不能把快照时间更新为本次离线访问的时间。
+    if (!st.offline) save(key, st.data);
   } catch (e) {
     if (token !== st.refreshToken) return;
-    const cached = read(snapKey(snap));
+    let cached = read(key);
+    if (!cached && board && !q && period) {
+      // 先前自动打开的最新一期也可以作为现在手动选中的同一期使用。
+      const latest = read(snapKey({ ...snap, period: null }));
+      if (latest && latest.period === period) cached = latest;
+    }
+    // 兼容旧版未按指标和排序隔离的快照，避免把 Fork 当成 Star。
+    if (cached && tf === 'stats' && cached.stats?.metric !== metric) cached = null;
+    if (cached && board && !q && (!Array.isArray(cached.items) ||
+        (cached.sort || 'rank') !== sort || (period && cached.period !== period))) cached = null;
     if (cached && !cached.error) {
+      st.offline = true;
       st.data = cached;
-      // 离线恢复必须同步重建分页，否则 renderBoard 只看到空 pages 就停在骨架屏
-      if (cached.items && cached.items.length) {
-        st.bview = null;
-        st.pages = [{ period: cached.period, items: cached.items, prev: cached.prev || {} }];
-        st.periodsLeft = null;
-        st.hasMore = false;
-        st.loading = false;
-        const ll2 = $('#list'); if (ll2) ll2.dataset.rendered = '0';
-      }
     } else {
       st.err = (e && e.message) || String(e);
     }
   } finally {
-    /* 迟到的旧请求不能把新请求的「进行中」标志清掉 */
     if (token === st.refreshToken) st.fetching = false;
+  }
+
+  if (board && !q && st.data) {
+    // 网络响应与离线快照使用同一套期次和分页状态。
+    const d = st.data;
+    st.period = d.period;
+    st.pages = [{ period: d.period, items: d.items, prev: d.prev || {} }];
+    const all = d.periods || [];
+    st.periodsLeft = all.slice(Math.max(0, all.indexOf(d.period)) + 1);
+    st.hasMore = st.periodsLeft.length > 0;
+    // 离线时允许按需读取已缓存的历史期次，避免自动翻页反复请求网络。
+    st.needManual = st.offline && st.hasMore;
   }
   render();
   if (st.data) translateView();
@@ -1527,19 +1805,8 @@ async function refresh(force){
 
 /* 机翻：先渲染原文，译文到达后原地替换。按当前视图收集要译的文本 */
 function collectTexts(){
-  const d = st.data || {};
-  const out = [];
-  const push = v => { if (v && typeof v === 'string') out.push(v); };
-  // 榜单：只从 st.pages 取（它已包含第 1 页），避免重复
-  if (BOARD.has(st.tf) && st.pages) st.pages.forEach(pg => pg.items.forEach(e => push(e.d)));
-  else if (d.items) d.items.forEach(e => push(e.d));
-  if (d.search) d.search.items.forEach(e => push(e.d));
-  if (d.topics) d.topics.forEach(t => push(t.n));
-  if (d.topic) d.topic.items.forEach(e => push(e.d));
-  if (d.ghtrend) d.ghtrend.forEach(e => push(e.d));
-  if (d.devs) d.devs.forEach(e => push(e.bio));
-  if (d.mentions) d.mentions.items.forEach(e => push(e.text));
-  return out;
+  // 只翻已渲染的卡片，排除尚未展开的候选和被过滤的帖子。
+  return Array.from(document.querySelectorAll('#list [data-i18n]'), el => el.dataset.i18n);
 }
 
 /* 译文缓存：分两层。
@@ -1621,7 +1888,7 @@ let trDirty = false;          // 忙碌期间又有新请求 → 结束后补跑
 
 async function translateView(){
   // 不直接丢弃：标记 dirty，当前这轮结束后再跑
-  if (!st.zh) return;
+  if (!st.zh || st.offline) return;
   if (trBusy) { trDirty = true; return; }
   trBusy = true;
   try {
@@ -1636,8 +1903,9 @@ async function translateView(){
          轮次从 12 降到 4，避免表外文本把界面卡住几十秒。 */
       for (let round = 0; round < 4; round++) {
         const view = st.tf;
+        if (!st.data || st.offline) break;
         const seen = st.tr || {};
-        const pending = [...new Set(collectTexts().filter(t => t && !seen[t]))];
+        const pending = [...new Set(collectTexts().filter(t => !seen[t] && needsTranslation(t)))];
         if (!pending.length) break;
         const map = await translateBatch(pending.slice(0, TR_CHUNK));
         if (!Object.keys(map).length) {
@@ -1648,7 +1916,7 @@ async function translateView(){
         saveTrCache();
         if (st.tf !== view) { trDirty = true; break; }   // 已切走，稍后补跑新视图
         applyTranslations();                             // 只改文本节点，不重建 DOM
-        if (pending.length <= TR_CHUNK) break;
+        if (pending.length <= TR_CHUNK || trDirty) break;
       }
     } while (trDirty && st.zh);
   } finally {
@@ -1681,10 +1949,19 @@ function spark(series){
   });
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
   const lastP = pts[pts.length - 1];
-  return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
-    '<path d="' + d + '" fill="none" stroke="#7c8cff" stroke-width="2" stroke-linejoin="round"/>' +
-    '<circle cx="' + lastP[0].toFixed(1) + '" cy="' + lastP[1].toFixed(1) + '" r="3.5" fill="#4ade80"/>' +
-    '</svg>';
+  const label = series[0].p + ' 至 ' + series[series.length - 1].p + '，最好第 ' + min + ' 名';
+  const points = pts.length <= 20 ? pts.map(([x,y],i) =>
+    '<circle cx="' + x + '" cy="' + y + '" r="2.7" fill="var(--acc)"><title>' +
+    esc(series[i].p) + ' · 第 ' + esc(series[i].r) + ' 名</title></circle>').join('') : '';
+  return '<svg class="spark" role="img" aria-label="' + esc(label) + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+    '<defs><linearGradient id="chartFill" x2="0" y2="1"><stop stop-color="var(--acc)" stop-opacity=".2"/>' +
+    '<stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>' +
+    '<path d="M8 8h304M8 50h304M8 92h304" stroke="var(--line)" fill="none" stroke-dasharray="3 3"/>' +
+    '<path d="' + d + ' V100 H8 Z" fill="url(#chartFill)"/>' +
+    '<path d="' + d + '" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' + points +
+    '<circle cx="' + lastP[0].toFixed(1) + '" cy="' + lastP[1].toFixed(1) + '" r="3.5" fill="var(--acc)"/>' +
+    '</svg><div class="chart-range"><span>' + esc(series[0].p) + '</span><span>' +
+    esc(series[series.length-1].p) + '</span></div>';
 }
 
 function fmtDate(s){ return s ? String(s).slice(0, 10) : ''; }
@@ -1711,9 +1988,10 @@ async function renderRepo(name){
     ghInfo(name),
   ]);
 
-  if (token !== st.repoToken) return;    // 已切到别的仓库，丢弃这次结果
+  if (token !== st.repoToken || st.cur !== name) return;    // 已切到别的仓库，丢弃这次结果
   if (repo.error && !gh.ok) {
-    body.innerHTML = '<div class="err">加载失败：' + esc(repo.error) + '</div>';
+    body.innerHTML = '<div class="err">暂时无法获取仓库信息<br><button id="retryRepo">重新加载</button></div>';
+    $('#retryRepo').onclick = () => renderRepo(name);
     return;
   }
 
@@ -1725,6 +2003,7 @@ async function renderRepo(name){
      旧实现无条件渲染它们，translateBatch 又会跳过这类文本（todo 为空 → 返回 {}），
      于是详情页先显示「正在翻译…」，随即变「原文」，点「看中文」直接报「翻译失败」。 */
   const needTr = needsTranslation(descEn);
+  let originalChosen = false;
   const series = repo.series || [];
   const lang = lt.l || g.language || '';
   const stars = g.stars != null ? g.stars : lt.s;
@@ -1749,6 +2028,7 @@ async function renderRepo(name){
   if (topics.length) kv.push(['标签', topics.map(t => esc(t)).join(' · ')]);
 
   body.innerHTML =
+    (repo._offline ? '<div class="hint">当前为缓存的上榜记录</div>' : '') +
     '<a class="d-title" href="https://github.com/' + esc(name) + '" ' +
       'target="_blank" rel="noopener">' + esc(name) + ' ↗</a>' +
     '<div class="d-sub">' +
@@ -1768,10 +2048,10 @@ async function renderRepo(name){
       '<div class="cell"><b>' + (g.watchers != null ? k(g.watchers) : '—') + '</b><span>关注</span></div>' +
     '</div>' +
 
-    (series.length ? '<div class="sect"><div class="sect-h">榜单表现</div>' +
+    (series.length ? '<div class="sect"><div class="sect-h">榜单表现 · ' + esc(series[series.length - 1].p) + '</div>' +
       '<div class="grid3">' +
-        '<div class="cell"><b>#' + series[series.length - 1].r + '</b><span>当前排名</span></div>' +
-        '<div class="cell"><b>+' + k(series[series.length - 1].g) + '</b><span>本期涨星</span></div>' +
+        '<div class="cell"><b>#' + series[series.length - 1].r + '</b><span>最近上榜排名</span></div>' +
+        '<div class="cell"><b>+' + k(series[series.length - 1].g) + '</b><span>当期涨星</span></div>' +
         '<div class="cell"><b>' + repo.periods + '</b><span>上榜期数</span></div>' +
       '</div>' +
       (series.length >= 2
@@ -1815,6 +2095,7 @@ async function renderRepo(name){
       if (!got) { fail(); return; }
       mergeTr(map);
       saveTrCache();
+      if (originalChosen || token !== st.repoToken) return;
       descZh = got;
       const el = $('#ddesc');
       if (el) el.textContent = got;
@@ -1828,7 +2109,8 @@ async function renderRepo(name){
   const tt = $('#trtoggle');
   if (tt) tt.onclick = async () => {
     const note = () => document.querySelector('.tr-note span');
-    if (descZh) {
+    if (tt.textContent === '看原文') {
+      originalChosen = true;
       descZh = '';
       $('#ddesc').textContent = descEn;
       tt.textContent = '看中文';
@@ -1836,6 +2118,7 @@ async function renderRepo(name){
       return;
     }
     /* 先查缓存：切回中文不该再发一次网络请求 */
+    originalChosen = false;
     const cached = (st.tr || {})[descEn];
     if (cached && cached !== descEn) {
       descZh = cached;
@@ -1861,9 +2144,11 @@ let langsToken = 0;
 async function loadLangs(){
   const token = ++langsToken;
   const prevLang = st.lang;
+  const tf = st.tf;
+  $('#lang').disabled = true;
   try {
     const d = await api('api/langs', { tf: st.tf });
-    if (token !== langsToken) return;      // 期间又切了栏目，丢弃旧结果
+    if (token !== langsToken || st.tf !== tf) return;      // 期间又切了栏目，丢弃旧结果
     st.langs = d.langs || [];
     const sel = $('#lang');
     // 切期次后若当前语言在该期次没有数据，退回「全部语言」，否则 select 会显示空白
@@ -1875,30 +2160,62 @@ async function loadLangs(){
     sel.value = st.lang || '';
     /* 语言被自动回退后必须重拉列表，否则下拉框显示「全部语言」而列表还是空。
        重拉前要作废进行中的翻页，否则旧语言的下一页会插进新列表。 */
-    if (langReset && st.lang !== prevLang) { resetPaging(); refresh(false); }
+    if (langReset && st.lang !== prevLang) refresh(false);
   } catch(e) {
     if (token === langsToken) st.langs = null;
+  } finally {
+    if (token === langsToken) $('#lang').disabled = false;
   }
 }
 
 /* 只负责重绘标签栏与下拉框，不绑定事件（可安全重复调用） */
+function updateFocusFade(strip){
+  if (!strip) return;
+  strip.classList.toggle('more-left', strip.scrollLeft > 1);
+  strip.classList.toggle('more-right', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
+}
+window.addEventListener('resize', () => updateFocusFade($('.radar-focus')));
+
+function revealActive(el){
+  if (!el) return;
+  const strip = el.parentNode;
+  const box = el.getBoundingClientRect(), area = strip.getBoundingClientRect();
+  if (box.left < area.left + 16 || box.right > area.right - 16)
+    strip.scrollLeft += (box.left + box.right - area.left - area.right) / 2;
+}
 function buildControls(){
   const visible = st.order.filter(id => !st.hidden.has(id));
   $('#tabs').innerHTML = visible.map(id =>
-    '<button class="tab' + (st.tf === id ? ' on' : '') + '" data-tf="' + id + '">' +
-      esc(TAB_LABEL[id]) + '</button>').join('');
+    '<button class="tab' + (st.tf === id ? ' on' : '') + '" data-tf="' + id + '"' +
+    (st.tf === id ? ' aria-current="page"' : '') + '>' +
+    (id === 'radar' ? icon('radar') : '') + esc(TAB_LABEL[id]) + '</button>').join('');
+  $('#list').dataset.section = st.tf;
+  $('#list').setAttribute('aria-label', TAB_LABEL[st.tf]);
   $('#sort').value = st.sort;
   const hide = FILTERED.has(st.tf);
+  if (hide) langsToken++;
   $('#rowSort').style.display = hide ? 'none' : '';
   $('#rowPeriod').style.display = hide ? 'none' : '';
   $('#rowStats').style.display = st.tf === 'stats' ? '' : 'none';
+  $('#fbtn').hidden = !(st.tf === 'mentions' || (!hide && !st.q));
+  requestAnimationFrame(() => revealActive($('#tabs .on')));
 }
 
 /* 事件只在这里绑一次（原来放在 buildControls 里，每切一次标签就多绑一组） */
 function bindControls(){
   let pressTimer = null, pressed = false, downX = 0, downY = 0;
 
-  $('#fbtn').onclick = () => openFilterPanel();
+  document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
+  syncTheme();
+  $('#theme').onclick = () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('ts:theme', root.dataset.theme); } catch (_) {}
+    syncTheme();
+  };
+  $('#reconnect').onclick = () => refresh(true);
+  $('#fbtn').onclick = openFilterPanel;
+  $('#orderBtn').onclick = openTabOrder;
 
   $('#tabs').addEventListener('pointerdown', ev => {
     const b = ev.target.closest('.tab'); if (!b) return;
@@ -1928,6 +2245,8 @@ function bindControls(){
     const b = ev.target.closest('.tab'); if (!b) return;
     /* 在主题二级列表里点「主题」应回到全部主题，不能当成「已在该栏目」拦掉 */
     if (b.dataset.tf === st.tf && !(b.dataset.tf === 'topics' && st.topicSlug)) return;         // 点当前标签不重复加载
+    clearTimeout(timer);
+    st.listScroll = 0;
     st.tf = b.dataset.tf; st.period = null; st.q = ''; $('#q').value = ''; st.topicSlug = null;
     st.pendingState = null;
     /* 切栏目等于回到列表根，历史栈也必须回到「[根 A][守卫 G]」这个形状：
@@ -1957,7 +2276,6 @@ function bindControls(){
        当成「从视图返回」，再补一条守卫，返回计数继续错乱。 */
     curView = false;
     hideExitHint();
-    resetPaging();
     buildControls();
     if (BOARD.has(st.tf)) loadLangs();
     window.scrollTo(0, 0);
@@ -1966,29 +2284,31 @@ function bindControls(){
 
   $('#lang').onchange = ev => {
     st.lang = ev.target.value; st.period = null;
-    resetPaging(); window.scrollTo(0, 0); refresh(false);
+    window.scrollTo(0, 0); refresh(false);
   };
   $('#sort').onchange = ev => {
     st.sort = ev.target.value;
-    resetPaging(); window.scrollTo(0, 0); refresh(false);
+    window.scrollTo(0, 0); refresh(false);
   };
   $('#period').onchange = ev => {
     const v = ev.target.value;
     if (v === st.period) return;                // 滚动同步时不该触发重载
     st.period = v;
-    resetPaging(); window.scrollTo(0, 0); refresh(false);
+    window.scrollTo(0, 0); refresh(false);
   };
 
   let timer;
   $('#q').oninput = ev => {
     clearTimeout(timer);
     const v = ev.target.value.trim();
+    const tf = st.tf;
     timer = setTimeout(() => {
+      if (st.tf !== tf || $('#q').value.trim() !== v) return;
       const next = v.length >= 2 ? v : '';
       /* 查询词没变就别重载：打一个字再删掉会白清屏重拉一次 */
       if (next === st.q) return;
       st.q = next;
-      resetPaging();
+      window.scrollTo(0, 0);
       refresh(false);
     }, 320);
   };
@@ -2024,8 +2344,10 @@ function renderMention(m){
   st.cur = m.id;
   document.body.classList.add('detail');
   $('#page').classList.add('on');
-  document.title = '@' + (m.author || '') + ' · Trendshift';
-  $('#ptitle').textContent = '@' + (m.author || m.plat || '');
+  const platform = m.plat === 'hackernews' ? 'Hacker News' : (m.plat || '热议');
+  const title = m.author ? '@' + m.author : platform;
+  document.title = title + ' · Trendshift';
+  $('#ptitle').textContent = title;
   window.scrollTo(0, 0);
 
   const when = (m.at || '').replace('T', ' ').slice(0, 16);
@@ -2046,23 +2368,22 @@ function renderMention(m){
 
   $('#pbody').innerHTML =
     '<div class="mhead">' +
-      '<span class="chip">' + esc(m.plat || 'x') + '</span>' +
+      '<span class="chip">' + esc(platform) + '</span>' +
       (m.repo ? '<span class="chip">' + esc(m.repo) + '</span>' : '') +
       '<span class="chip" id="mtag">' + (zh ? '机器翻译' : '原文') + '</span>' +
     '</div>' +
-    '<div class="mmeta">@' + esc(m.author || '') + ' · ' + esc(when) + ' UTC</div>' +
+    '<div class="mmeta">' + (m.author ? '@' + esc(m.author) + ' · ' : '') + esc(when) + ' UTC</div>' +
     '<div class="mbody" id="mtext">' + esc(zh || body) + '</div>' +
-    '<div class="tr-note">' +
-      '<button id="mswitch">' + (zh ? '看原文' : '看中文') + '</button>' +
-    '</div>' +
+    (needsTranslation(body) ? '<div class="tr-note"><button id="mswitch">' +
+      (zh ? '看原文' : '翻译中…') + '</button></div>' : '') +
     '<div class="pactions">' +
       (m.repo ? '<button class="btn" id="mrepo">看仓库</button>' : '') +
-      '<button class="btn" id="mcopy">复制链接</button>' +
-    '</div>' +
-    '<div class="hint" style="margin-top:12px">链接已复制后，可在浏览器里自行打开。'
-      + '应用内不再直接跳转 x.com，避免系统弹出「在应用中查看此帖子」。</div>';
+      (m.link ? '<button class="btn" id="mcopy">复制原帖链接</button>' : '') +
+    '</div>';
 
-  $('#mswitch').onclick = () => {
+  const toggle = $('#mswitch');
+  if (toggle) toggle.onclick = () => {
+    if (!zh) { translateMention(); return; }
     userToggled = true;
     showing = showing === 'zh' ? 'src' : 'zh';
     paint();
@@ -2071,31 +2392,35 @@ function renderMention(m){
   if (rb) rb.onclick = () => { setTimeout(() => go({ v: 'repo', name: m.repo }), 60); };
   const cb = $('#mcopy');
   if (cb) cb.onclick = async () => {
-    const link = m.link || ('https://x.com/' + (m.author || '') + '/status/' + (m.id || ''));
+    const link = m.link;
     try {
       await navigator.clipboard.writeText(link);
       cb.textContent = '已复制';
-      setTimeout(() => { cb.textContent = '复制链接'; }, 1800);
+      setTimeout(() => { cb.textContent = '复制原帖链接'; }, 1800);
     } catch(e) {
       cb.textContent = '复制失败';
     }
   };
 
-  // 没译文就先渲染原文，后台翻好再替换
-  if (!zh && st.zh && body) {
-    translateBatch([body]).then(map => {
-      const got = map[body];
-      if (!got) return;
+  async function translateMention(){
+    if (toggle.disabled) return;
+    toggle.disabled = true;
+    toggle.textContent = '翻译中…';
+    try {
+      const map = await translateBatch([body]);
+      if (!map[body]) return;
       mergeTr(map);
       saveTrCache();
-      if (st.cur !== m.id) return;      // 用户已离开
-      zh = got;                          // ★ 回写闭包，否则「看原文」后再也切不回中文
-      /* 用户没手动切过才自动显示译文；已经切到「原文」的意图要保留。
-         （旧实现先写死「看中文/原文」再立刻覆盖成翻译态，属于互相打架的死代码。） */
+      if (st.cur !== m.id || !toggle.isConnected) return;
+      zh = map[body];
       if (!userToggled) showing = 'zh';
       paint();
-    });
+    } finally {
+      toggle.disabled = false;
+      if (!zh) toggle.textContent = '重试翻译';
+    }
   }
+  if (toggle && !zh && st.zh) translateMention();
 }
 
 /* ---------- 栏目排序面板 ---------- */
@@ -2105,7 +2430,8 @@ let orderDraft = null, hiddenDraft = null;
    复用「栏目排序」那套视图/历史栈机制（v:'filters'），
    不新造路由——同一个页面壳、同一个返回手势行为。 */
 function openFilterPanel(){
-  const depth = ((history.state && history.state._d) || 0) + 1;
+  st.listScroll = window.scrollY;
+  const depth = ((history.state && history.state._d) || 1) + 1;
   try { history.pushState({ v: 'filters', _d: depth }, '', '#filters'); } catch(e) {}
   curView = true; onGuard = false;
   openFilterView();
@@ -2141,7 +2467,7 @@ function renderFilterPanel(){
       '<button class="oic' + (f[k] ? '' : ' on') + '" data-sw="' + k + '">' +
       (f[k] ? '开' : '关') + '</button></div>').join('');
   const rgRows = RANGE.map(([key, name, opts]) =>
-    '<div class="orow"><div class="oname">' + name + '</div>' +
+    '<div class="orow range"><div class="oname">' + name + '</div>' +
       opts.map(v => '<button class="oic' + (f[key] === v ? '' : ' on') + '" data-rg="' + key + '" data-v="' + v + '">' +
         (v === 0 ? '不限' : (key === 'minStars' ? k(v) : v + '天')) + '</button>').join('') +
     '</div>').join('');
@@ -2151,9 +2477,7 @@ function renderFilterPanel(){
     (f.hideSeen ? '开' : '关') + '</button></div>';
 
   $('#pbody').innerHTML =
-    '<div class="hint">这一页只做减法：把没有信息量的条目挡在外面。' +
-      '被挡的不会消失——列表顶部会显示「已挡掉 N 条」，点「查看」可以逐条看，' +
-      '确认是误杀就把对应规则关掉。</div>' +
+    '<div class="hint">规则会立即生效。点列表里的「查看」可展开被过滤的条目和原因。</div>' +
     '<div class="sect-h">热议</div>' +
     '<div class="olist">' + swRows + '</div>' +
     '<div class="sect-h" style="margin-top:18px">榜单</div>' +
@@ -2207,11 +2531,12 @@ function closeFilterPanel(){
 }
 
 function openTabOrder(){
+  st.listScroll = window.scrollY;
   orderDraft = st.order.slice();
   hiddenDraft = new Set(st.hidden);
   // 压一条历史，Android 手势返回才会先关面板而不是退出应用。
   // 带上 _d：历史深度保持连续，「完成」才能安全 back 回上一条而不是退出应用。
-  const depth = ((history.state && history.state._d) || 0) + 1;
+  const depth = ((history.state && history.state._d) || 1) + 1;
   try { history.pushState({ v: 'order', _d: depth }, '', '#order'); } catch(e) {}
   curView = true; onGuard = false;
   openOrderView();
@@ -2239,8 +2564,8 @@ function renderOrderPanel(){
     return '<div class="orow' + (off ? ' off' : '') + (isDefault ? ' def' : '') + '">' +
       '<div class="oname">' + esc(TAB_LABEL[id]) +
         (isDefault ? '<span class="odef">打开默认</span>' : '') + '</div>' +
-      '<button class="oic" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-      '<button class="oic" data-down="' + i + '"' + (i === orderDraft.length - 1 ? ' disabled' : '') + '>↓</button>' +
+      '<button class="oic" aria-label="上移' + esc(TAB_LABEL[id]) + '" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+      '<button class="oic" aria-label="下移' + esc(TAB_LABEL[id]) + '" data-down="' + i + '"' + (i === orderDraft.length - 1 ? ' disabled' : '') + '>↓</button>' +
       '<button class="oic' + (off ? ' on' : '') + '" data-eye="' + id + '">' + (off ? '隐藏' : '显示') + '</button>' +
     '</div>';
   }).join('');
@@ -2248,7 +2573,7 @@ function renderOrderPanel(){
   $('#pbody').innerHTML =
     '<div class="hint">常用的放前面。' +
       '<b style="color:var(--acc)">排第一的那个就是打开应用时默认进入的栏目</b>——' +
-      '想默认进雷达，把它移到第一位即可。长按顶部标签也能回到这里。</div>' +
+      '用箭头调整顺序，点「完成」保存。</div>' +
     '<div class="olist">' + rows + '</div>' +
     '<div class="pactions">' +
       '<button class="btn" id="oReset">恢复默认</button>' +
@@ -2300,8 +2625,8 @@ function renderOrderPanel(){
         st.period = null;
         st.q = '';
         const qe = $('#q'); if (qe) qe.value = '';
-        resetPaging();
-        loadLangs();          // 从 topics/热搜切回榜单时语言下拉需要重建
+        if (BOARD.has(st.tf)) loadLangs();
+        st.listScroll = 0;
       }
 
       /* 退出面板。两种路径：
@@ -2333,13 +2658,14 @@ function renderOrderPanel(){
 function buildPeriods(list, cur){
   const sel = $('#period');
   if (!list || !list.length) { sel.innerHTML = '<option>—</option>'; return; }
-  sel.innerHTML = list.map(p => '<option value="' + p + '"' + (p === cur ? ' selected' : '') + '>' + p + '</option>').join('');
+  sel.innerHTML = list.map(p => '<option value="' + esc(p) + '"' + (p === cur ? ' selected' : '') + '>' + esc(p) + '</option>').join('');
 }
 
 /* ---------- 统一路由：repo / mention / topic 三类跳转都压历史栈 ---------- */
 /* 返回行为因此完全一致：手势返回或左上返回键，都是退回上一个视图，不会退出应用。 */
 
 function closeDetail(){
+  st.repoToken++;
   $('#page').classList.remove('on');
   document.body.classList.remove('detail');
   st.cur = null;
@@ -2371,9 +2697,10 @@ function renderState(state){
                              '', location.pathname + location.search);
       } catch(e) {}
     }
+    st.pendingState = null;
     closeDetail();
     /* 冷启动直接进详情/主题时，列表数据还没拉过：回到根要补一次 */
-    if (!st.data && !st.pages) refresh(false);
+    if (!st.data && !st.pages && !st.fetching && !st.topicSlug) refresh(false);
     // 从主题二级列表返回时，要把主题清单恢复出来（列表本身被二级内容替换过）
     if (st.tf === 'topics' && st.topicSlug) {
       st.topicSlug = null;
@@ -2459,11 +2786,17 @@ function go(state){
   renderState(next);
 }
 
+/* 有原生链接的卡片走浏览器键盘操作，热议、主题和热门卡片也支持回车。 */
+$('#list').addEventListener('keydown', ev => {
+  if (ev.key === 'Enter' && ev.target.matches('.card[role="link"]')) ev.target.click();
+});
 /* 列表点击分发 */
 $('#list').addEventListener('click', ev => {
   const tg = ev.target.closest('.tag');
   if (tg) { go({ v: 'topic', slug: tg.dataset.slug }); return; }
-  if (ev.target.closest('a')) return;             // 真外链照常跳
+  const link = ev.target.closest('a');
+  if (link && (!link.matches('a.name') || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) return;
+  if (link) ev.preventDefault();
   const c = ev.target.closest('.card'); if (!c) return;
 
   if (c.dataset.mention) {                        // 热议：应用内读全文
@@ -2557,9 +2890,12 @@ function openFromHash(){
   const h = location.hash || '';
   let state = null;
   let m;
-  if ((m = /^#repo=(.+)$/.exec(h))) state = { v: 'repo', name: decodeURIComponent(m[1]) };
-  else if ((m = /^#mention=(.+)$/.exec(h))) state = { v: 'mention', id: decodeURIComponent(m[1]) };
-  else if ((m = /^#topic=(.+)$/.exec(h))) state = { v: 'topic', slug: decodeURIComponent(m[1]) };
+  if ((m = /^#(repo|mention|topic)=(.+)$/.exec(h))) {
+    let value;
+    try { value = decodeURIComponent(m[2]); } catch (_) { return null; }
+    const field = { repo: 'name', mention: 'id', topic: 'slug' }[m[1]];
+    state = { v: m[1], [field]: value };
+  }
   else if (h === '#order') state = { v: 'order' };
   else if (h === '#filters') state = { v: 'filters' };
   if (!state) return null;
@@ -2574,6 +2910,9 @@ function openFromHash(){
   try { history.pushState(view, '', h); } catch(e) {}
   onGuard = false;                   // 视图压在守卫之上
   if (state.v === 'mention') {
+    st.tf = 'mentions';
+    buildControls();
+    curView = true;
     // 冷启动时热议数据还没拉回来，等第一轮 refresh 完成再渲染
     st.pendingState = view;
     return state.v;                  // mention 需要 refresh 才有数据
@@ -2606,10 +2945,10 @@ initStatsControls();
    原地替换文本节点。弱网下不再为了一份 390 KB 的译表把整页卡住。
    （原来 loadTrTable().finally(...) 串行，正常网络也白等一个完整 RTT。） */
 loadTrTable();
-loadLangs();
 /* 带 hash 冷启动：topic 页会自己拉数据，跳过默认 weekly 请求；
    repo/order/mention 是覆盖层，背后的列表必须照常加载（否则返回时是空白页）。 */
 const bootView = openFromHash();
+if (BOARD.has(st.tf)) loadLangs();
 if (bootView !== 'topic') refresh(false);
 /* 落在列表根：立刻垫守卫（第一次返回只提示）。
    落在详情/主题：openFromHash 已建好 [根][守卫][视图]，返回先回到守卫。 */

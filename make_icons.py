@@ -1,60 +1,44 @@
 #!/usr/bin/env python3
-"""生成 PWA 图标：普通图标（带圆角）+ maskable（满背景、内容收进安全区）。"""
+"""用 Pillow 生成与页头折线箭头一致的普通图标和 maskable 图标。"""
 import pathlib
+
 from PIL import Image, ImageDraw
 
-BG = (11, 13, 18)
-CARD = (21, 25, 34)
-ACC = (124, 140, 255)
-GOOD = (74, 222, 128)
+BG = '#0d1014'
+ACC = '#52e1b5'
+# 对应 icon.svg 的 M3 18 10 11 14 15 22 5 M15 5h7v7
+LINES = [[(3, 18), (10, 11), (14, 15), (22, 5)], [(15, 5), (22, 5), (22, 12)]]
+CENTER = (12.5, 11.5)
+SS = 4
 
 
 def draw(size, maskable=False):
-    s = size
-    img = Image.new('RGB', (s, s), BG)
-    d = ImageDraw.Draw(img)
-
-    if maskable:
-        # maskable：背景铺满，内容压到中心 62%，躲开圆形/圆角裁切
-        inset = 0.0
-        scale = 0.62
-    else:
-        inset = 0.10
-        scale = 1.0
-        pad = int(s * inset)
-        d.rounded_rectangle([pad, pad, s - pad, s - pad],
-                            radius=int(s * 0.22), fill=CARD)
-
-    # 以中心为基准缩放坐标
-    def P(x, y):
-        cx = 0.5
-        px = cx + (x - cx) * scale
-        py = cx + (y - cx) * scale
-        return (int(px * s), int(py * s))
-
-    w = max(2, int(s * 0.055 * (scale if maskable else 1)))
-    pts = [(0.22, 0.66), (0.40, 0.47), (0.55, 0.58), (0.72, 0.34), (0.80, 0.40)]
-    Pp = [P(x, y) for x, y in pts]
-    d.line(Pp, fill=ACC, width=w, joint='curve')
-    for p in (Pp[0], Pp[-1]):
-        rr = w // 2
-        d.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr], fill=ACC)
-    tip = Pp[-1]
-    rr = int(s * 0.055 * (scale if maskable else 1))
-    d.ellipse([tip[0] - rr, tip[1] - rr, tip[0] + rr, tip[1] + rr], fill=GOOD)
-    return img
+    s = size * SS
+    # 最远笔画距中心约 13.01 个单位，maskable 安全半径为 34 × 40% = 13.6。
+    unit = s / (34 if maskable else 30)
+    width = round(3 * unit)
+    radius = width / 2
+    mask = Image.new('L', (s, s))
+    d = ImageDraw.Draw(mask)
+    for line in LINES:
+        points = [(round(s / 2 + (x - CENTER[0]) * unit),
+                   round(s / 2 + (y - CENTER[1]) * unit)) for x, y in line]
+        d.line(points, fill=255, width=width)
+        # 每个节点都补一个半径为 1.5 的圆，对应圆形端点和连接。
+        for x, y in points:
+            d.ellipse((x - radius, y - radius, x + radius, y + radius), fill=255)
+    mask = mask.resize((size, size), Image.Resampling.LANCZOS)
+    img = Image.new('RGB', (size, size), BG)
+    img.paste(ACC, (0, 0, size, size), mask)
+    return img.convert('P', palette=Image.Palette.ADAPTIVE, colors=96)
 
 
-jobs = [
-    ('icon-192.png', 192, False),
-    ('icon-512.png', 512, False),
-    ('icon-512-maskable.png', 512, True),
-]
-SS = 4  # 超采样倍数：先按 4 倍尺寸画，再 LANCZOS 缩小，消除折线锯齿
-out = pathlib.Path(__file__).resolve().parent
-for name, size, mk in jobs:
-    big = draw(size * SS, mk)
-    im = big.resize((size, size), Image.Resampling.LANCZOS)
-    im = im.convert('P', palette=Image.ADAPTIVE, colors=96)
-    im.save(out / name, optimize=True)
-    print('wrote', name, im.size, '(supersampled x%d)' % SS)
+if __name__ == '__main__':
+    out = pathlib.Path(__file__).resolve().parent
+    for name, size, maskable in [
+        ('icon-192.png', 192, False),
+        ('icon-512.png', 512, False),
+        ('icon-512-maskable.png', 512, True),
+    ]:
+        draw(size, maskable).save(out / name, optimize=True)
+        print('wrote', name, size)

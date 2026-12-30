@@ -13,7 +13,7 @@ set -e
 
 cd "$(dirname "$0")"
 
-if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; then
+if [ "$1" != "--dry-run" ] && { [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; }; then
   echo "错误：需要设置 CF_API_TOKEN 和 CF_ACCOUNT_ID 环境变量" >&2
   exit 1
 fi

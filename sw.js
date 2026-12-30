@@ -1,4 +1,6 @@
+/* 兼容已有 API 和译表缓存。更新 SW 时，addAll 原子替换整组外壳。 */
 const CACHE = 'trendshift-v8';
+const MAX_API_ENTRIES = 96;
 
 /* 弱网/假连接时 fetch 可能长时间不返回，用户会被卡在骨架屏 */
 function withTimeout(promise, ms){
@@ -9,7 +11,7 @@ function withTimeout(promise, ms){
   });
 }
 const SHELL = ['./', './index.html', './manifest.webmanifest',
-  './icon.svg', './icon-192.png', './icon-512.png'];
+  './icon.svg', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
 self.addEventListener('install', e => {
   /* cache: 'no-cache' 强制回源校验：默认缓存模式下，5 分钟内连续部署
@@ -22,66 +24,78 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(ks => Promise.all(ks.filter(k => /^trendshift-v\d+$/.test(k) && k !== CACHE)
+        .map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-/* 外壳：网络优先（保证更新立即生效），失败才回缓存 */
+/* 分页、搜索和仓库详情会不断产生新 URL。按写入顺序淘汰旧 API，
+   即使浏览大量历史期次也保留外壳和译表。 */
+async function trimApi(cache) {
+  const requests = (await cache.keys()).filter(req => new URL(req.url).pathname.startsWith('/api/'));
+  if (requests.length > MAX_API_ENTRIES) {
+    await Promise.all(requests.slice(0, -MAX_API_ENTRIES).map(req => cache.delete(req)));
+  }
+}
+
+async function networkFirst(e, key, ms, isApi) {
+  let res;
+  try {
+    res = await withTimeout(fetch(e.request), ms);
+  } catch (_) { /* 断网或超时，尝试离线缓存 */ }
+
+  if (res && res.status < 500) {
+    // 参数错误原样返回。避免把上游临时返回的 HTML 写入 JSON 缓存。
+    const expectsJson = isApi || new URL(e.request.url).pathname === '/tr.json';
+    if (res.status === 200 && (!expectsJson || /^application\/json\b/i.test(res.headers.get('content-type')))) {
+      const copy = res.clone();
+      // 生命周期覆盖整个写入，配额不足时仍让页面正常使用网络响应。
+      e.waitUntil(caches.open(CACHE).then(async cache => {
+        await cache.put(key, copy);
+        if (isApi) await trimApi(cache);
+      }).catch(() => {}));
+    }
+    return res;
+  }
+
+  // HTTP 5xx 不会让 fetch 抛错，同样尝试上一次成功的内容。
+  const hit = await caches.match(key, { cacheName: CACHE }).catch(() => null);
+  if (hit) {
+    if (!isApi) return hit;
+    const headers = new Headers(hit.headers);
+    headers.set('X-Trendshift-Cache', 'fallback');
+    return new Response(hit.body, { headers });
+  }
+  return res || new Response(isApi ? '{"error":"offline"}' : '离线', {
+    status: 503,
+    headers: { 'content-type': (isApi ? 'application/json' : 'text/plain') + '; charset=utf-8' },
+  });
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin !== location.origin || url.pathname === '/health') return;
 
-  if (url.origin === location.origin && !url.pathname.startsWith('/api/')) {
-    /* ★ 这里必须带超时：同源静态资源走网络优先，
-       弱网「连上了但不通」时 fetch 会死等到浏览器/系统超时（可达 20 秒以上），
-       期间整页停在骨架屏。
-    ★★ 但 tr.json 不能套 4 秒：它是 390 KB+ 且每天增长，
-       弱网/移动端首次拉取很容易超过 4 秒，超时后本地又没有缓存 → 直接 503，
-       index.html 的 20 秒预算形同虚设，整站退化到实时翻译（耗 Gemini 额度 + 慢）。
-       首次访问 = 缓存里没有 tr.json，这一档必须给足。 */
-    const isTr = url.pathname === '/tr.json';
-    const budget = isTr ? 18000 : 4000;
-    e.respondWith(
-      withTimeout(fetch(req), budget).then(r => {
-        if (r.ok) {
-          const cp = r.clone();
-          /* waitUntil 托底：不挂上去的话，超时/页面跳转会把 put 一起掐掉，
-             下次冷启动还是没缓存。 */
-          e.waitUntil(caches.open(CACHE).then(c => c.put(req, cp)).catch(() => {}));
-        }
-        return r;
-      }).catch(() => caches.match(req).then(h => h || new Response('离线', {
-        status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' },
-      })))
-    );
-    return;
-  }
-
-  /* API：网络优先，失败回缓存（离线看上次内容） */
-  /* 翻译请求不缓存：URL/POST body 里的文本组合近乎无限，
-     而且前端 localStorage 已经存了译文，再进 Cache Storage 只会无限膨胀 */
-  if (url.pathname.startsWith('/api/tr')) {
+  // 实时翻译的文本组合近乎无限，前端已在本地存储译文。
+  if (url.pathname === '/api/tr') {
     e.respondWith(withTimeout(fetch(req), 20000).catch(() =>
       new Response('{"error":"timeout","zh":[]}', {
         status: 503, headers: { 'content-type': 'application/json; charset=utf-8' },
       })));
     return;
   }
-
   if (url.pathname.startsWith('/api/')) {
-    e.respondWith(
-      withTimeout(fetch(req), 15000).then(r => {
-        // 只缓存成功响应：502/400 存进去会让离线时读出报错
-        if (r.ok) {
-          const cp = r.clone();
-          caches.open(CACHE).then(c => c.put(req, cp));
-        }
-        return r;
-      }).catch(() => caches.match(req).then(h => h || new Response('{"error":"offline"}', {
-        status: 503, headers: { 'content-type': 'application/json; charset=utf-8' },
-      })))
-    );
+    e.respondWith(networkFirst(e, req, 15000, true));
+    return;
   }
+
+  // 译表大且持续增长，首次下载要留足时间，避免退化成逐条实时翻译。
+  const isTr = url.pathname === '/tr.json';
+  const budget = isTr ? 18000 : 4000;
+  // 浏览器入口和主屏幕入口共用最新外壳，忽略分享链接里的查询参数。
+  const isPage = url.pathname === '/' || url.pathname === '/index.html';
+  e.respondWith(networkFirst(e, isPage ? './index.html' : req, budget, false));
 });

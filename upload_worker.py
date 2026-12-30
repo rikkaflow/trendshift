@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import uuid
 
 SCRIPT = '/tmp/ts_worker.js'
@@ -49,16 +50,19 @@ def main():
         body_js,
         ('\r\n--%s--\r\n' % boundary).encode(),
     ]
-    open('/tmp/_up.bin', 'wb').write(b''.join(parts))
-
     url = ('https://api.cloudflare.com/client/v4/accounts/%s/workers/scripts/%s'
            % (acc, NAME))
-    r = subprocess.run([
-        'curl', '-s', '--noproxy', '*', '-m', '180', '-X', 'PUT', url,
-        '-H', 'Authorization: Bearer ' + tok,
-        '-H', 'Content-Type: multipart/form-data; boundary=' + boundary,
-        '--data-binary', '@/tmp/_up.bin',
-    ], capture_output=True, text=True)
+    # 令牌只通过标准输入传给 curl。并发部署各用独立临时文件，退出时自动清理。
+    with tempfile.NamedTemporaryFile() as payload:
+        payload.writelines(parts)
+        payload.flush()
+        r = subprocess.run([
+            'curl', '-q', '-sS', '--noproxy', '*', '-m', '180', '-X', 'PUT', url,
+            '-H', '@-',
+            '-H', 'Content-Type: multipart/form-data; boundary=' + boundary,
+            '--data-binary', '@' + payload.name,
+        ], input='Authorization: Bearer ' + tok + '\n', capture_output=True, text=True,
+           env={k: v for k, v in os.environ.items() if k != 'CF_API_TOKEN'})
 
     # ★ 先看 curl 自己有没有跑成功：网络断/超时/证书问题时 stdout 是空的，
     #   直接 json.loads 只会抛异常，原始错误信息就丢了。

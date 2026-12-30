@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 用 Node 直接跑构建产物里的 Worker 路由，验证 /api/tr 的长度契约与 429 透传。
+/* 用 Node 直接跑构建产物里的 Worker 路由，验证雷达、热议和翻译接口。
    不联网：fetch / KV / caches 全部打桩。
    运行：node tests/test_worker_runtime.js */
 const fs = require('fs');
@@ -94,20 +94,58 @@ async function call(w, pathname, { method = 'GET', body, rawBody } = {}) {
   const text = await res.text();
   let parsed = null;
   try { parsed = JSON.parse(text); } catch (e) {}
-  return { status: res.status, text, json: parsed };
+  return { status: res.status, headers: res.headers, text, json: parsed };
 }
 
 (async () => {
   console.log('[0] 部署构建产物：生产 Worker 对真实四榜数据执行完整雷达路由');
   {
-    const w = await loadWorker({ TR_KV: {} }, realRows);
+    const rows = { ...realRows };
+    const w = await loadWorker({ TR_KV: {} }, rows);
+    const fetchSource = w.ctx.fetch;
+    let running = 0, peak = 0;
+    w.ctx.fetch = async (...args) => {
+      peak = Math.max(peak, ++running);
+      await new Promise(resolve => setImmediate(resolve));
+      try { return await fetchSource(...args); } finally { running--; }
+    };
     const r = await call(w, '/api/radar?n=120');
+    check('四个榜并发抓取，避免四次串行等待', peak === 4, 'peak=' + peak);
     const dates = { daily: '2026-12-12', weekly: '2026-W50', monthly: '2026-M12', yearly: '2026' };
     check('真实 /api/radar 返回 200 和 120 条有分候选', r.status === 200 && r.json && r.json.items.length === 120,
       'status=' + r.status + ' n=' + (r.json && r.json.items && r.json.items.length));
     check('真实路由四源期次来自夹具并显示最新 daily 日期', r.json && r.json.as_of === '2026-12-12' &&
       Object.keys(dates).every(tf => r.json.sources[tf] === dates[tf]), JSON.stringify(r.json && r.json.sources));
     check('真实排序含完整新鲜度解释字段', r.json && r.json.items.every(e => Number.isFinite(e.fresh) && Number.isFinite(e.score) && e.age >= 0));
+    const daily = w.test.memData.get('radar:daily');
+    const dailyRows = daily.rows;
+    let reads = 0;
+    Object.defineProperty(daily, 'rows', { get() { reads++; return dailyRows; } });
+    const top = await call(w, '/api/radar?n=3');
+    check('同一份四榜数据只排名一次，n 改变时保留总数并准确截取', reads === 0 &&
+      top.json.n === r.json.n && JSON.stringify(top.json.items) === JSON.stringify(r.json.items.slice(0, 3)));
+    const custom = await call(w, '/api/radar?langs=no-such-language&words=no-such-keyword');
+    check('自定义兴趣不读默认排名', custom.json.n === 0 && reads > 0);
+    const filtered = await call(w, '/api/radar?lang=no-such-language');
+    check('单语言筛选不读默认排名', filtered.json.n === 0);
+    const beforeDefault = reads;
+    const back = await call(w, '/api/radar?n=3');
+    check('自定义查询后仍命中原默认排名', reads === beforeDefault && back.json.n === top.json.n &&
+      JSON.stringify(back.json.items) === JSON.stringify(top.json.items));
+    daily.t -= 301000;
+    rows.daily = [{ ...realRows.daily[0], period_key: '2026-12-13' }, ...realRows.daily];
+    const updated = await call(w, '/api/radar?n=1');
+    check('任一榜刷新即重算，不叠加五分钟有效期', updated.json.sources.daily === '2026-12-13' &&
+      updated.json.as_of === '2026-12-13');
+    w.test.memData.get('radar:daily').t -= 301000;
+    delete rows.daily;
+    const degraded = await call(w, '/api/radar?n=1');
+    check('单榜中断时不复用旧的完整结果', degraded.status === 200 && degraded.json.missing.includes('daily'));
+    rows.daily = realRows.daily;
+    const recovered = await call(w, '/api/radar?n=3');
+    check('单榜恢复后下一次请求立即恢复完整排名', recovered.status === 200 &&
+      recovered.json.missing.length === 0 && recovered.json.sources.daily === dates.daily &&
+      JSON.stringify(recovered.json.items) === JSON.stringify(top.json.items));
     const partialRows = Object.assign({}, realRows);
     delete partialRows.yearly;
     const partial = await call(await loadWorker({ TR_KV: {} }, partialRows), '/api/radar?n=40');
@@ -234,6 +272,53 @@ async function call(w, pathname, { method = 'GET', body, rawBody } = {}) {
     check('health ok', r.json && r.json.ok === true);
     check('bindings.kv=true', r.json && r.json.bindings.kv === true);
     check('bindings.groq=false', r.json && r.json.bindings.groq === false);
+  }
+
+  console.log('[10] 热议使用公开 live-mentions RSC，保留现有卡片字段');
+  {
+    const w = await loadWorker({});
+    const rows = [
+      { full_name: 'sample/repo', latest_mention: {
+        id: 42, platform: 'hackernews', title: 'Show HN: a new text editor', content: null,
+        author_handle: null, link: 'https://news.ycombinator.com/item?id=42', posted_at: '2026-12-30T12:00:00Z',
+      } },
+      { full_name: 'sample/demo', latest_mention: {
+        id: 43, platform: 'x', title: '$undefined', content: 'x'.repeat(2100), author_handle: 'alice',
+      } },
+      { full_name: 'sample/empty', latest_mention: null },
+    ];
+    const rsc = data => '56:' + JSON.stringify(['$', '$L5b', null, { initialData: { data } }]) + '\n';
+    let calls = 0;
+    w.ctx.fetch = async (url, opts) => {
+      calls++;
+      if (url !== 'https://trendshift.io/live-mentions?_rsc' || opts.headers.RSC !== '1') {
+        return new Response('not found', { status: 404 });
+      }
+      return new Response(rsc(rows));
+    };
+    const feed = await call(w, '/api/mentions');
+    const [hn, x] = feed.json.items || [];
+    check('标题型帖子有可读文本、仓库、来源、时间和原帖链接', feed.status === 200 &&
+      feed.json.items.length === 2 && hn.id === 42 && hn.plat === 'hackernews' && hn.repo === 'sample/repo' &&
+      hn.author === '' && hn.text === rows[0].latest_mention.title && hn.title === hn.text &&
+      hn.link === rows[0].latest_mention.link && hn.at === rows[0].latest_mention.posted_at);
+    check('正文型帖子保留作者与 2000 字符上限，清理 RSC 缺省值', x && x.author === 'alice' &&
+      x.title === '' && x.text === 'x'.repeat(2000));
+    await call(w, '/api/mentions');
+    check('热议五分钟内复用上游数据', calls === 1 && feed.headers.get('cache-control') === 'public, max-age=300');
+    for (const [scenario, bad] of [
+      ['维护页', '<html>maintenance</html>'],
+      ['缺少数据', '56:{"unrelated":[]}'],
+      ['字段变化', rsc([{ full_name: 'x/y' }])],
+    ]) {
+      const broken = await loadWorker({});
+      broken.ctx.fetch = async () => new Response(bad);
+      const resp = await call(broken, '/api/mentions');
+      broken.ctx.fetch = async () => new Response(rsc(rows));
+      const retried = await call(broken, '/api/mentions');
+      check('上游' + scenario + '返回 502，恢复后立即可用', resp.status === 502 &&
+        retried.status === 200 && retried.json.items.length === 2);
+    }
   }
 
   console.log('');
